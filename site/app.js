@@ -1108,8 +1108,14 @@ function choose(source, on) {
   showChosen();
   document.querySelectorAll("#albums input[type=checkbox]").forEach((box) => { box.checked = isChosen(box.value); });
 }
+/** How many are ticked in each source's section, shown beside its name. */
+function showCounts() {
+  const ticked = (apple) => settings.albums.filter((a) => a.id !== FAVORITES.id && !isSearch(a.id) && isICloud(a.id) === apple).length;
+  for (const [id, n] of [["apple-count", ticked(true)], ["onedrive-count", ticked(false)]]) $(id).textContent = n ? `${n} ticked` : "";
+}
 /** What's ticked, wherever it is in the lists; tap one to take it out. */
 function showChosen() {
+  showCounts();
   const total = settings.albums.length;
   const summary = document.createElement("span");
   summary.textContent = !total ? "None ticked yet." : total === 1 ? "Playing 1 album:" : `Shuffling ${total} albums together:`;
@@ -1157,9 +1163,12 @@ let editing = false, albumRows = [], folderRows = [], trail = [], albumsNote = "
 function drawRows() {
   const wanted = $("find").value.trim().toLocaleLowerCase();
   const fits = (s) => s.title.toLocaleLowerCase().includes(wanted);
-  const listed = [{ ...FAVORITES, count: favorites.length }, ...settings.searches.map(searchSource), ...settings.shared, CAMERA_ROLL, PICTURES, ...albumRows];
-  const a = listed.filter((s) => fits(s) && !settings.removed.includes(s.id)), f = folderRows.filter(fits);
-  $("album-list").replaceChildren(...a.map((s) => row(s)), ...(albumsNote ? [message(albumsNote)] : []));
+  const shown = (list) => list.filter((s) => fits(s) && !settings.removed.includes(s.id)).map((s) => row(s)), f = folderRows.filter(fits);
+  $("album-list").replaceChildren(...shown([{ ...FAVORITES, count: favorites.length }, ...settings.searches.map(searchSource)]));
+  $("apple-list").replaceChildren(...shown(settings.shared));
+  $("onedrive-list").replaceChildren(...shown([CAMERA_ROLL, PICTURES, ...albumRows]), ...(albumsNote ? [message(albumsNote)] : []));
+  if (wanted) $("apple-section").open = $("onedrive-section").open = true; // a search looks in both
+  showCounts();
   $("folder-list").replaceChildren(...f.map((s) => row(s, () => { trail.push(s); $("find").value = ""; showFolders(); $("crumbs").focus({ preventScroll: true }); })),
     ...(foldersNote ? [message(foldersNote)] : !f.length ? [message(wanted ? "No folder here has that name." : "No folders in here.")] : []));
   $("crumbs").replaceChildren(...[{ title: "OneDrive" }, ...trail].flatMap((c, i) => {

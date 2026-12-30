@@ -10,7 +10,7 @@ Quiet and warm. The photo fills the screen and everything else steps back. The d
 
 ## Key flows and feedback
 - **First use:** one sentence and one button (Sign in with Microsoft), then Settings opens so the first choice is what to show, then Start.
-- **Choosing albums:** what's ticked shows at the top as chips with photo counts ("Shuffling 4 albums together"), each removable with a tap, wherever it sits in the lists. Search covers albums and the open folder.
+- **Choosing albums:** what's ticked shows at the top as chips with photo counts ("Shuffling 4 albums together"), each removable with a tap, wherever it sits in the lists. Search covers albums and the open folder. The albums sit in an Apple Photos and a OneDrive section (native disclosure, open at first, ticked count beside the name), matching the Mac app; a search opens both.
 - **iCloud shared albums:** paste a link under Your albums. It's ticked at once, and a sentence says what's wrong with a link that can't play and opens the steps for sharing an album from iPhone, iPad or Mac. The guide has the same steps.
 - **Learning it:** How to use Life on Shuffle opens once, after the first photos start, and from **?**. A short hint shows at the start.
 - **Following a memory:** More from this day and More from around here play next, say how many, and return to the shuffle by themselves.

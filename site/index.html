@@ -127,6 +127,13 @@
               <button type="submit" class="quiet">Add</button>
             </form>
             <p class="fine" id="search-note" role="status">Finds your own photos by town, state or country, year, month, season, folder, camera or description.</p>
+            <input type="search" id="find" placeholder="Find an album or folder" aria-label="Find an album or folder" autocomplete="off">
+            <div class="line"><h4>Favorites and searches</h4><span><button type="button" class="link-button" id="restore" hidden>Bring back removed</button> <button type="button" class="link-button" id="edit-list" aria-pressed="false">Edit list</button></span></div>
+            <div id="album-list" class="rows"></div>
+            <!-- One section for each source, open or closed, so it's clear where each album comes from -->
+            <details class="source" id="apple-section" open>
+              <summary>Apple Photos <small id="apple-count"></small></summary>
+              <div id="apple-list" class="rows"></div>
             <form id="icloud-form" class="line">
               <input type="text" id="icloud-link" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="done" placeholder="iCloud shared album link" aria-label="Add an iCloud shared album by its link">
               <button type="submit" class="quiet">Add</button>
@@ -153,12 +160,15 @@
                 <p>Its link has <b>icloud.com/sharedalbum</b> in it, and it needs upgrading first. Open the album and choose <b>Upgrade Shared Album</b>: under the <b>More</b> button on iPhone or iPad, or <b>Manage Shared Album</b> on a Mac. Then let anyone with the link join, and copy its new link. People who aren’t on version 27 can then see it only on iCloud.com.</p>
               </div>
             </details>
-            <input type="search" id="find" placeholder="Find an album or folder" aria-label="Find an album or folder" autocomplete="off">
-            <div class="line"><h4>Albums</h4><span><button type="button" class="link-button" id="restore" hidden>Bring back removed</button> <button type="button" class="link-button" id="edit-list" aria-pressed="false">Edit list</button></span></div>
-            <div id="album-list" class="rows"></div>
-            <h4 id="folders-title">Folders <small>subfolders are included</small></h4>
-            <nav id="crumbs" tabindex="-1" aria-label="Folder"></nav>
-            <div id="folder-list" class="rows"></div>
+            </details>
+            <details class="source" id="onedrive-section" open>
+              <summary>OneDrive <small id="onedrive-count"></small></summary>
+              <h4>Albums</h4>
+              <div id="onedrive-list" class="rows"></div>
+              <h4 id="folders-title">Folders <small>subfolders are included</small></h4>
+              <nav id="crumbs" tabindex="-1" aria-label="Folder"></nav>
+              <div id="folder-list" class="rows"></div>
+            </details>
           </div>
 
           <h3 id="seconds-title">Time on each photo</h3>
