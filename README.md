@@ -27,6 +27,9 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 - The screen stays on while photos play, or for a time you choose. On an iPhone or iPad this starts with your first tap.
 - Add it to the Home Screen (Safari › Share › Add to Home Screen) and it opens full screen, like an app.
 
+### Open in Photos
+- The Mac app's Family Favorites in Notion link here (`photo.html`) for iCloud photos, and the page has the Mac show the photo in Photos. The photo's ID stays in the browser. It works only on the Mac where Life on Shuffle is installed.
+
 ### Private
 - Photos go straight from OneDrive to your device. There's no server in between. Places, maps, local times and searches are worked out on your device, so **where a photo was taken isn't sent anywhere** unless you tap its map, which opens Google Maps.
 - The weather sends only the town you type, to Open-Meteo. Tapping it opens the forecast on AccuWeather.

@@ -10,6 +10,7 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 - Much more from Pale Blue: transitions and filters, Zen mode with calming sound, night mode, sleep overnight, weather, a mute button, swiping up to rest, and a guide that opens the first time and from **?**.
 - Captions show the nearest town, a small map, the time there now, the photo's description and the camera. It's all worked out on your device.
 - **More from this day** and **More from around here**, your own searches by place, date or word, the **Right now** mix, download, ♥ Favorites as an album and as a file to move, and hiding a whole day.
+- A small page that opens an iCloud photo from Family Favorites in Notion in Photos on your Mac.
 - Settings is in four tabs, and **Edit list** takes off albums you never play.
 
 ### Fixed

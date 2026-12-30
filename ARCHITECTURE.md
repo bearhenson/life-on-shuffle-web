@@ -13,6 +13,7 @@ A static page of plain HTML, CSS and JavaScript modules on GitHub Pages. The bro
 | OneDrive | `site/onedrive.js` | Sign-in and renewal, albums, folders, photo lists, image links |
 | Places | `site/places.js`, `site/data/` | Nearest town, a drawn map and the time there, without asking anyone |
 | Sound and weather | `site/sound.js`, `site/zen-sound.js`, `site/weather.js` | Zen mode's sound, made as it plays; the weather in the corner |
+| Open in Photos | `site/photo.html`, `site/photo.js` | Hands an iCloud photo's ID from a Notion link to the Mac app |
 | Opening offline | `site/sw.js`, `site/manifest.webmanifest` | Keeps the page's own files; Home Screen app |
 | Publishing | `.github/workflows/publish.yml` | Tests, adds the Microsoft app ID, publishes `site/` |
 
