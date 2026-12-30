@@ -9,6 +9,7 @@
 - [ ] Check it on a real iPad and iPhone
 
 ## ☁️ iCloud photos
+- [x] Play iCloud shared albums from their link (see `docs/adr/0006-icloud-shared-albums-by-link.md`)
 - [ ] The Mac app copies the iCloud albums you tick into a OneDrive folder, which plays here (built in the Mac app's repo; see `docs/adr/0003-icloud-albums-through-onedrive.md`)
 
 ## 💡 From Pale Blue and the Mac app, if wanted

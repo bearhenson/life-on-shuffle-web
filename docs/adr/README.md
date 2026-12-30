@@ -9,6 +9,7 @@ Short notes on the big choices in Life on Shuffle Web: what we decided, why, and
 | 0003 | `0003-icloud-albums-through-onedrive.md`: iCloud albums reach the web through a OneDrive folder the Mac app fills | Accepted, not built yet |
 | 0004 | `0004-places-on-the-device-weather-from-open-meteo.md`: places and maps are worked out on the device; weather comes from Open-Meteo | Accepted |
 | 0005 | `0005-ponytail-coding-rules.md`: follow the Ponytail coding rules in `docs/PONYTAIL.md` | Accepted |
+| 0006 | `0006-icloud-shared-albums-by-link.md`: iCloud shared albums play from their link, read by the browser | Accepted as a trial |
 
 ## Writing a new one
 

@@ -11,6 +11,8 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 - Captions show the nearest town, a small map, the time there now, the photo's description and the camera. It's all worked out on your device.
 - **More from this day** and **More from around here**, your own searches by place, date or word, the **Right now** mix, download, ♥ Favorites as an album and as a file to move, and hiding a whole day.
 - A small page that opens an iCloud photo from Family Favorites in Notion in Photos on your Mac.
+- iCloud shared albums, as a trial: paste an album's link in Settings and it's shuffled in with the rest. It works for albums made or upgraded in iOS 27 or macOS 27 and shared with anyone who has the link, with steps for sharing one in Settings and the guide.
+- Captions say whether a photo is from Apple Photos or OneDrive.
 - Settings is in four tabs, and **Edit list** takes off albums you never play.
 
 ### Fixed
