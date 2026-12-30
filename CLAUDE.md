@@ -32,6 +32,7 @@ Scott isn't a web developer, so explain changes in plain language, briefly, and 
 - `site/weather.js`: weather from Open-Meteo, for the typed town only, at most every 30 minutes
 - `site/sw.js`: keeps the page's own files for a start without a connection, never photos or a sign-in address
 - `site/config.example.js`: how to give the page the Microsoft app ID on your Mac
+- `site/photo.html`, `site/photo.js`: "Open in Photos" from the Mac app's Family Favorites in Notion: hands the photo ID after the # to the Mac app (`lifeonshuffle://photo/<ID>`, `PhotoLink.swift` there). The links are saved in Notion, so don't move or rename the page
 - `tests/`: `node --test tests/*.test.mjs`
 - `.github/workflows/publish.yml`: tests, then publishes `site/` to GitHub Pages on every push to `main`
 
