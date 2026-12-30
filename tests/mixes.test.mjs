@@ -1,7 +1,7 @@
 // Run with: node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Feed, homeOf, isThisWeekInEarlierYear, matches, parts, shares } from "../site/mixes.js";
+import { Feed, homeOf, isThisWeekInEarlierYear, matches, parts, shares, withoutTwins } from "../site/mixes.js";
 
 const photos = (prefix, n, more = {}) => Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, ...more }));
 const album = (id) => ({ id, title: id });
@@ -78,4 +78,15 @@ test("lately, long ago and away from home", () => {
   const home = homeOf([...photos("h", 25, { lat: 47.6, lng: -122.3 }), { id: "p", lat: 48.86, lng: 2.35 }]);
   assert.ok(matches("away", { lat: 48.86, lng: 2.35 }, home) && !matches("away", { lat: 47.7, lng: -122.2 }, home));
   assert.equal(homeOf(photos("h", 5, { lat: 1, lng: 1 })), null);
+});
+
+test("a photo in both OneDrive and Apple Photos counts once", () => {
+  const apple = { id: "icloud.x.1", t: 1.5e9, w: 2048, h: 1536, lat: 47.5, lng: -122.25 };
+  const copy = { ...apple, id: "A", t: apple.t - 7 * 3600, w: 3024, h: 4032 };
+  const ids = (...photos) => withoutTwins(photos).map((p) => p.id);
+  assert.deepEqual(ids(apple, copy), ["icloud.x.1"]);
+  assert.deepEqual(ids(copy, apple), ["A"]);
+  assert.deepEqual(ids(copy, { ...copy, id: "B" }), ["A", "B"]); // both in OneDrive
+  assert.deepEqual(ids(apple, { ...copy, t: copy.t + 60 }), ["icloud.x.1", "A"]);
+  assert.deepEqual(ids(apple, { ...copy, lat: undefined }), ["icloud.x.1", "A"]); // no place, hours apart
 });

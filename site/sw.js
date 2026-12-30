@@ -1,6 +1,6 @@
 // Keeps the page itself (never a photo), so it opens without a connection
 // and can say what's wrong.
-const SHELL = "life-on-shuffle-v3";
+const SHELL = "life-on-shuffle-v4";
 const FILES = ["./", "styles.css", "app.js", "mixes.js", "onedrive.js", "icloud.js", "places.js", "sound.js", "weather.js", "zen-sound.js", "data/towns.txt", "data/map.json", "data/timezones.js", "config.js", "icon.svg", "icon-180.png", "manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {

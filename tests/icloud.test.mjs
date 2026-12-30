@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 globalThis.localStorage ??= { getItem: () => null };
 await import("../site/onedrive.js");
-const { albumID, albumTitle, imageURL, isOldLink, readAlbum } = await import("../site/icloud.js");
+const { albumID, albumTitle, imageURL, albumURL, isOldLink, readAlbum } = await import("../site/icloud.js");
 
 const CODE = "0AbC-dEf_GhIjKlMnOpQrStUv", ID = `icloud.${CODE}`;
 const field = (value) => ({ value });
@@ -35,6 +35,7 @@ test("only the new kind of album link is taken", () => {
   assert.equal(albumID(` https://photos.icloud.com/shared/album/${CODE}#Lake `), ID);
   assert.equal(albumID(`https://www.icloud.com/photos/#/sc,${CODE}/`), ID);
   assert.equal(albumID(`https://evil.example/shared/album/${CODE}`), null);
+  assert.equal(albumURL(`${ID}.m/1+=`), `https://photos.icloud.com/shared/album/${CODE}`);
   assert.ok(isOldLink("https://www.icloud.com/sharedalbum/#B0abc"));
 });
 

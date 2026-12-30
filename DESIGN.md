@@ -14,6 +14,7 @@ Quiet and warm. The photo fills the screen and everything else steps back. The d
 - **iCloud shared albums:** paste a link under Your albums. It's ticked at once, and a sentence says what's wrong with a link that can't play and opens the steps for sharing an album from iPhone, iPad or Mac. The guide has the same steps.
 - **Learning it:** How to use Life on Shuffle opens once, after the first photos start, and from **?**. A short hint shows at the start.
 - **Following a memory:** More from this day and More from around here play next, say how many, and return to the shuffle by themselves.
+- **Opening the original:** a tap with the buttons hidden only shows them. With them showing, a tap on the photo opens the original in a new tab, the same as on the Mac. Double-tap is still ♥, and the first button under the caption does the same for keyboards and VoiceOver.
 - **Settings** has four tabs: Photos, Zen & Sound, Screen, Favorites & Account.
 - **Waiting and trouble:** "Finding your photos…" the first time. If OneDrive can't be reached, the photo on screen stays and it tries again. An empty choice says so and opens Settings.
 - **Signed out by Microsoft:** it renews quietly if it can, or asks with one button. Choices are kept.
@@ -37,3 +38,5 @@ Microsoft's real sign-in works with Scott's OneDrive (30 December 2026).
 30 December 2026, iCloud shared albums. Checked in Chromium at iPad Pro 11 (on its side) and iPhone 13 sizes, with a stand-in for Apple and drawn photos: an old link, a wrong link, an album that isn't open, adding one, playing it, hiding a photo, reloading, and taking the album off. Then Scott's real test album played at both sizes: all 7 photos, with places on the 5 that have one, and the browser could read their colour for night mode.
 
 Not checked yet: a big iCloud shared album, any real iPad or iPhone, keeping the screen awake in Safari, VoiceOver, larger text, how big albums perform, how the sounds seem on a real speaker, and whether browsers may read the colour of real OneDrive photos.
+
+30 December 2026, opening originals and related photos. Checked in Chromium at iPhone 13, iPad Pro 11 and 1280 × 800 computer sizes, with stand-ins for Microsoft and Apple: the first tap only shows the buttons, the second opens the right address, double-tap adds a ♥ and opens nothing, and More from this day plays photos from both places. Not checked: Safari on a real iPhone or iPad, where a new tab may be blocked.
