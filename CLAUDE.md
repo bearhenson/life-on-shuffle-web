@@ -5,6 +5,11 @@ The web version of the Life on Shuffle Mac app (separate repo: `bearhenson/life-
 
 Scott isn't a web developer, so explain changes in plain language, briefly, and say how to try them. Prefer small, focused changes.
 
+## How to write code: Ponytail
+@docs/PONYTAIL.md
+
+`docs/PONYTAIL.md`, loaded by the line above, holds the Ponytail rules ([github.com/DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail), MIT license): solve the whole problem with the least new code, reuse what's already here, add nothing nobody asked for, and end each reply with what you skipped and any risk. Follow it for every code change. Where it and this file differ, this file wins: the README, CHANGELOG, decision records and Notion steps below are part of finishing a change, never "extra". Don't edit `docs/PONYTAIL.md` except to update it from Ponytail.
+
 ## Hard constraints
 - **These are private photos.** Photos, their details and places go from OneDrive to the browser and nowhere else: no server, analytics, AI or other outside service. The only exception is a tap on "Where it was taken", which opens Google Maps at the photo's position. Never add a script, font or image host from another site; the Content-Security-Policy in `site/index.html` enforces this, so don't loosen it without a decision record.
 - **Read only.** The page asks Microsoft for `Files.Read` and never changes OneDrive.
