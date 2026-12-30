@@ -31,6 +31,7 @@ Scott isn't a web developer, so explain changes in plain language, briefly, and 
 - `site/places.js`, `site/data/`: town names, the drawn map and local times, all worked out in the browser; the data is made by `scripts/build-places.mjs`
 - `site/sound.js`, `site/zen-sound.js`: Zen mode's sound, made as it plays (`zen-sound.js` is Pale Blue · Web's, unchanged)
 - `site/weather.js`: weather from Open-Meteo, for the typed town only, at most every 30 minutes
+- `site/felt.webp`: the felt of the mattes (Settings › Photo size), clear fibres over any colour, made by `scripts/build-felt.py`. The Mac app has a copy (`Resources/felt.webp`) and the same four colours; change the two together
 - `site/sw.js`: keeps the page's own files for a start without a connection, never photos or a sign-in address
 - `site/config.example.js`: how to give the page the Microsoft app ID on your Mac
 - `site/photo.html`, `site/photo.js`: "Open in Photos" from the Mac app's Family Favorites in Notion: hands the photo ID after the # to the Mac app (`lifeonshuffle://photo/<ID>`, `PhotoLink.swift` there). The links are saved in Notion, so don't move or rename the page

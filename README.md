@@ -16,6 +16,7 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 
 ### The slideshow
 - Photos fill the screen with a slow drift. Choose the **transition** (cross-fade, Fade to Black, Slide, Push or Zoom) and a **filter** (Original, Ansel Adams, Sepia, Moody, Faded Film or Vintage). Upright photos on a wide screen show whole, on a soft, blurred copy of themselves; wide photos on an upright screen pan slowly across.
+- **Or see every photo whole, in a felt matte.** In Settings › Photos, set **Photo size** to **Original shape** and pick the felt: dark **green**, **purple**, **black** or **red**, with a pale bevelled edge. A photo in a matte holds still, and a filter changes the photo but not its matte.
 - **The caption** says which album or mix and folder, the date taken, whether it's from **Apple Photos or OneDrive** and how long ago, and the description if the photo has one. Photos with a location show the **nearest town, a small map and the time there now**. Tap to see the camera, or tap the map for Google Maps.
 - **Open the original.** With the buttons showing, tap or click the photo, or use the button under the caption. A OneDrive photo opens in OneDrive. An Apple Photos one opens its shared album in iCloud, because Apple has no link to a single photo.
 - **More from this day** and **More from around here** (within 25 km) play those photos next, from your chosen albums, the Camera Roll and your shared albums together, then go back to the shuffle. A photo in both OneDrive and Apple Photos plays once.

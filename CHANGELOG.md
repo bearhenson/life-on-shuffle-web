@@ -16,6 +16,7 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 - Tap or click a photo while the buttons are showing to open the original in OneDrive, or its shared album in iCloud. A tap no longer hides the buttons; they fade by themselves.
 - **More from this day** and **More from around here** bring OneDrive and shared album photos together, whichever is playing, and count a photo that's in both once.
 - Settings is in four tabs, and **Edit list** takes off albums you never play.
+- **Photo size** in Settings › Photos: fill the screen as before, or show each photo whole, at its original shape, in a felt matte of dark green, purple, black or red.
 
 ### Fixed
 - The mouse pointer no longer disappears while you choose albums in Settings on a computer.

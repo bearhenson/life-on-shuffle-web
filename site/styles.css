@@ -34,10 +34,24 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 /* --- Photos --------------------------------------------------------------- */
 #stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
 .slide { position: absolute; inset: 0; overflow: hidden; background: #000; will-change: transform, opacity; }
-.slide img { width: 100%; height: 100%; object-fit: cover; display: block; will-change: transform; }
+.slide img { width: 100%; height: 100%; object-fit: cover; display: block; will-change: transform; filter: var(--filter, none); }
 /* A photo much narrower than the screen shows whole, on a blurred copy of itself. */
 .slide.fit img { position: absolute; inset: 0; object-fit: contain; }
-.slide.fit img.behind { object-fit: cover; filter: blur(40px) brightness(0.55); transform: scale(1.15); }
+.slide.fit img.behind { object-fit: cover; filter: blur(40px) brightness(0.55) var(--filter,); transform: scale(1.15); }
+/* Original shape: the whole photo in a felt matte, with a pale bevelled edge as a cut mat has. */
+.slide.matted {
+  --mat: 6vmin; display: grid; place-items: center;
+  background: radial-gradient(120% 120% at 35% 20%, rgba(255,255,255,0.07), transparent 45%, rgba(0,0,0,0.3)), url("felt.webp") 0 0 / 256px, var(--felt);
+}
+.slide.matted img {
+  box-sizing: content-box; width: min(100vw - 2 * var(--mat), (100dvh - 2 * var(--mat)) * var(--shape)); height: auto; aspect-ratio: var(--shape);
+  border: max(3px, 0.5vmin) solid; border-color: #b9b3a6 #d9d4c8 #f3efe6 #cbc5b8;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.35), 0 0 1.6vmin rgba(0,0,0,0.45);
+}
+[data-matte="green"] { --felt: #123f2b; }
+[data-matte="purple"] { --felt: #3c1d52; }
+[data-matte="black"] { --felt: #191919; }
+[data-matte="red"] { --felt: #6d121d; }
 
 /* --- Caption -------------------------------------------------------------- */
 #shade {
