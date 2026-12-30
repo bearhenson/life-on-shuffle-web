@@ -1,9 +1,9 @@
 // Choosing what plays: the same mixes as the Mac app (Sources/App/Mix.swift)
-// and the same fair shares (Feed.swift). Plain functions with no page or
+// and the same fair shares (Feed.swift), plus Right now, from Pale Blue · Web. Plain functions with no page or
 // network in them, so tests/mixes.test.mjs can check them.
 //
 // A photo here is what OneDrive's list keeps: { id, w, h, t (seconds since
-// 1970), lat, lng, name, web }. A source is a list of photos: an album, a
+// 1970), lat, lng, name, web, in (its subfolder), about, camera }. A source is a list of photos: an album, a
 // folder, the Camera Roll or ♥ Favorites.
 
 export const CAMERA_ROLL = { id: "special:cameraroll", title: "Camera Roll" };
@@ -16,6 +16,7 @@ export const MIXES = [
   ["lately", "Lately", "the last 3 months"],
   ["longago", "Long ago", "more than 5 years ago"],
   ["away", "Away from home", "trips: over 100 km from where most of your photos were taken"],
+  ["now", "Right now", "this time of year, from any year"],
 ];
 const BLENDED = ["week", "best", "lately", "longago", "away"];
 const DAY = 86400;
@@ -26,8 +27,8 @@ export function mixTitle(mix) { return MIXES.find(([id]) => id === mix)?.[1] ?? 
 export function parts(mix, albums, favorites) {
   if (mix === "albums") return albums.map((source) => ({ source, mix: null }));
   if (mix === "shuffle") return BLENDED.flatMap((m) => parts(m, albums, favorites));
-  const base = mix === "best" ? [favorites, ...albums]
-    : [CAMERA_ROLL, ...albums.filter((a) => a.id !== CAMERA_ROLL.id)];
+  const first = mix === "best" ? favorites : CAMERA_ROLL; // which may be ticked as well
+  const base = [first, ...albums.filter((a) => a.id !== first.id)];
   return base.map((source) => ({ source, mix }));
 }
 
@@ -35,11 +36,27 @@ export function parts(mix, albums, favorites) {
 export function matches(mix, photo, home, now = new Date()) {
   switch (mix) {
     case "week": return photo.t != null && isThisWeekInEarlierYear(new Date(photo.t * 1000), now);
+    case "now": return photo.t != null && isThisTimeOfYear(new Date(photo.t * 1000), now);
     case "lately": return photo.t != null && photo.t >= now / 1000 - 90 * DAY;
     case "longago": return photo.t != null && photo.t <= new Date(now).setFullYear(now.getFullYear() - 5) / 1000;
     case "away": return photo.lat != null && !!home && kilometres(photo.lat, photo.lng, ...home) > 100;
     default: return true;
   }
+}
+
+/** Within six weeks of today's month and day, in any year. */
+export function isThisTimeOfYear(date, now = new Date()) {
+  const days = Math.abs(new Date(2001, date.getMonth(), date.getDate()) - new Date(2001, now.getMonth(), now.getDate())) / 864e5;
+  return Math.min(days, 365 - days) <= 42;
+}
+
+/** Text ready for hasWords: no accents, capitals or punctuation. */
+export const plain = (s) => ` ${s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")}`;
+
+/** Whether every word starts a word of the text (both made plain). */
+export function hasWords(text, words) {
+  const wanted = words.split(" ").filter(Boolean);
+  return wanted.length > 0 && wanted.every((w) => text.includes(` ${w}`));
 }
 
 /** Within 3 days of today's month and day, in an earlier year (December 30
@@ -134,9 +151,9 @@ export class Feed {
     const any = (list) => list[Math.floor(this.random() * list.length)];
     for (let tries = 0; tries < 30; tries++) {
       const p = any(photos);
-      if (!this.seen.has(p.id) && !this.isHidden(p.id)) return p;
+      if (!this.seen.has(p.id) && !this.isHidden(p)) return p;
     }
-    const left = photos.filter((p) => !this.isHidden(p.id));
+    const left = photos.filter((p) => !this.isHidden(p));
     const fresh = left.filter((p) => !this.seen.has(p.id));
     if (fresh.length) return any(fresh);
     // All shown: start again, from the half that was shown longest ago.

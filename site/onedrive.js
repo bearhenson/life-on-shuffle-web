@@ -18,6 +18,7 @@ const STORE = "life-on-shuffle-web";
 const TOKEN = STORE + "-signin";    // { refresh, name, user }
 const PENDING = STORE + "-pending"; // the sign-in under way
 const DAY = 86400e3;
+const LIST_VERSION = 2; // goes up when more is kept of each photo
 const MAX_REQUESTS = 400, MAX_PHOTOS = 50000;
 
 export class SignedOut extends Error {}
@@ -205,6 +206,14 @@ const lists = new Map(); // id -> { photos, state: "reading" | "done" | "failed"
 /** What's known of a list so far; photos are added while it's being read. */
 export const listOf = (id) => lists.get(id)?.photos ?? [];
 export const listState = (id) => lists.get(id);
+/** Every photo in the lists read so far, once each. */
+export function knownPhotos() {
+  const found = new Map();
+  for (const { photos } of lists.values()) for (const p of photos) if (!found.has(p.id)) found.set(p.id, p);
+  return [...found.values()];
+}
+/** Changes whenever the lists do. */
+export const listsStamp = () => [...lists].map(([id, l]) => `${id} ${l.photos.length} ${l.built}`).join("|");
 
 /** Reads a source's list unless it's in hand and less than a day old. Calls
  *  `changed` when photos arrive and when it's finished. */
@@ -220,7 +229,7 @@ export async function loadList(id, changed = () => {}) {
   if (saved) {
     list.photos = saved.photos;
     changed();
-    if (Date.now() - saved.built < DAY) { list.state = "done"; list.built = saved.built; return changed(); }
+    if (saved.version === LIST_VERSION && Date.now() - saved.built < DAY) { list.state = "done"; list.built = saved.built; return changed(); }
   }
   await build(id, list, changed, () => mine !== run);
 }
@@ -228,8 +237,9 @@ export async function loadList(id, changed = () => {}) {
 /** Reads a folder and its subfolders, three requests at a time, in random
  *  order, so the first photos come from all over a big one. */
 async function build(id, list, changed, stopped) {
-  const select = "$top=200&$select=id,name,file,image,photo,location,webUrl,fileSystemInfo,folder";
-  let pending = [`${contents(id)}?${select}`], requests = 0, failures = 0;
+  const select = "$top=200&$select=id,name,description,file,image,photo,location,webUrl,fileSystemInfo,folder";
+  // Each request remembers the subfolder it's for ("" = the top).
+  let pending = [[`${contents(id)}?${select}`, ""]], requests = 0, failures = 0;
   const found = [], ids = new Set();
   const replacing = list.photos.length > 0;
   if (!replacing) list.photos = found;
@@ -238,23 +248,23 @@ async function build(id, list, changed, stopped) {
     while (batch.length < 3 && pending.length) batch.push(pending.splice(Math.floor(Math.random() * pending.length), 1)[0]);
     requests += batch.length;
     let pause = 0;
-    await Promise.all(batch.map(async (path) => {
+    await Promise.all(batch.map(async ([path, folder]) => {
       let page;
       try { page = await get(path); } catch (e) {
         if (e instanceof Missing) return; // a folder that's gone: skip it
         if (e instanceof SignedOut || ++failures > (found.length ? 8 : 2)) { list.error = e; return; }
-        pending.push(path);
+        pending.push([path, folder]);
         pause = Math.max(pause, e.after ?? 0, Math.min(30, 2 * failures));
         return;
       }
       for (const item of page.value ?? []) {
-        if (item.folder) pending.push(`${contents(item.id)}?${select}`);
+        if (item.folder) pending.push([`${contents(item.id)}?${select}`, item.name]);
         else {
-          const p = photo(item);
+          const p = photo(item, folder);
           if (p && !ids.has(p.id)) { ids.add(p.id); found.push(p); }
         }
       }
-      if (page["@odata.nextLink"]) pending.push(page["@odata.nextLink"]);
+      if (page["@odata.nextLink"]) pending.push([page["@odata.nextLink"], folder]);
     }));
     if (stopped()) return;
     if (!replacing) changed();
@@ -266,7 +276,7 @@ async function build(id, list, changed, stopped) {
   // One that couldn't be finished is read again in an hour, or in a minute
   // when it has nothing.
   list.built = Date.now() - (!list.error ? 0 : DAY - (list.photos.length ? 3600e3 : 60e3));
-  if (!list.error) await saveList(id, { photos: list.photos, built: list.built });
+  if (!list.error) await saveList(id, { photos: list.photos, built: list.built, version: LIST_VERSION });
   changed();
 }
 
@@ -277,7 +287,7 @@ export function forgetFailures() {
 
 /** What's kept of a photo, or null for videos, other files and photos too
  *  small for a screen. */
-export function photo(item) {
+export function photo(item, folder = "") {
   const type = item.file?.mimeType ?? "";
   if (!item.file || type.startsWith("video/") || !(type.startsWith("image/") || item.image || item.photo)) return null;
   const w = item.image?.width ?? 0, h = item.image?.height ?? 0;
@@ -288,7 +298,25 @@ export function photo(item) {
   const { latitude: lat, longitude: lng } = item.location ?? {};
   if (typeof lat === "number" && typeof lng === "number" && (lat || lng)) Object.assign(p, { lat, lng });
   if (item.webUrl?.startsWith("https://")) p.web = item.webUrl;
+  if (folder) p.in = folder;
+  if (item.description?.trim()) p.about = item.description.trim().slice(0, 400);
+  const shot = camera(item.photo ?? {});
+  if (shot) p.camera = shot;
   return p;
+}
+
+/** "Apple iPhone 12 · f/1.6 · 1/120 s · ISO 50", as much as is known. */
+function camera({ cameraMake: make = "", cameraModel: model = "", fNumber: f, exposureNumerator: n, exposureDenominator: d, iso, focalLength }) {
+  const brand = make?.trim() ?? "", name = model?.trim() ?? "";
+  const seconds = n > 0 && d > 0 ? n / d : 0;
+  const tidy = (x) => String(Math.round(x * 10) / 10);
+  return [
+    name.toLowerCase().startsWith(brand.split(" ")[0].toLowerCase()) ? name : `${brand} ${name}`.trim(),
+    f > 0 && `f/${tidy(f)}`,
+    seconds && (seconds < 0.4 ? `1/${Math.round(1 / seconds)} s` : `${tidy(seconds)} s`),
+    iso > 0 && `ISO ${iso}`,
+    focalLength > 0 && `${tidy(focalLength)} mm`,
+  ].filter(Boolean).join(" · ");
 }
 
 // --- Images -----------------------------------------------------------------
@@ -303,6 +331,10 @@ export async function imageURL(id, size) {
     if (url?.startsWith("https://")) return url;
   } catch (e) { if (!(e instanceof Missing)) throw e; }
   return originalURL(id);
+}
+/** A link to OneDrive's small copy, for judging its colour. */
+export async function smallURL(id) {
+  return (await get(`/me/drive/items/${encodeURIComponent(id)}/thumbnails/0/small`)).url ?? "";
 }
 export async function originalURL(id) {
   const url = (await get(`/me/drive/items/${encodeURIComponent(id)}?select=id,@microsoft.graph.downloadUrl`))["@microsoft.graph.downloadUrl"];
