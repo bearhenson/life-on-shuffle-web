@@ -3,44 +3,97 @@
 // slideshow comes from Pale Blue · Web and the mixes from the Mac app.
 //   onedrive.js  signing in, albums, folders, photo lists and images
 //   mixes.js     what plays: mixes, fair shares, and dealing the photos
+//   places.js    town names, the small map and local times, worked out here
+//   sound.js     Zen mode's sound     weather.js   the weather in the corner
 
 import * as OneDrive from "./onedrive.js";
-import { CAMERA_ROLL, Feed, MIXES, mixTitle, parts } from "./mixes.js";
+import * as Sound from "./sound.js";
+import { CAMERA_ROLL, Feed, hasWords, kilometres, MIXES, mixTitle, parts, plain } from "./mixes.js";
+import { drawMap, loadPlaces, placeOf, timeThere } from "./places.js";
+import { findTown, forecastURL, usesFahrenheit, weatherAt, weatherText } from "./weather.js";
 
 const $ = (id) => document.getElementById(id);
+const stage = $("stage");
 const STORE = "life-on-shuffle-web";
-const CREDIT_SECONDS = 6, HISTORY = 50, FAVORITES_KEEP = 1000;
+const CREDIT_SECONDS = 8, LINGER_SECONDS = 2.5, NEARBY_KM = 25, HISTORY = 50, FAVORITES_KEEP = 1000;
 const FAVORITES = { id: "favorites", title: "♥ Favorites" };
 const PICTURES = { id: "special:photos", title: "Pictures" };
 const STEPS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600, 900, 1800];
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const touch = matchMedia("(hover: none)").matches || navigator.maxTouchPoints > 1;
 const CONTROLS_SECONDS = touch ? 5 : 3.5;
+const AWAKE = [[0, "While photos play"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 hour"], [120, "2 hours"], [240, "4 hours"]];
+const TRANSITIONS = [["crossFade", "Cross-fade"], ["fadeToBlack", "Fade to Black"], ["slide", "Slide"], ["push", "Push"], ["zoom", "Zoom"]];
+const FILTERS = {
+  original: ["Original", ""],
+  anselAdams: ["Ansel Adams", "grayscale(1) contrast(1.35) brightness(1.04)"],
+  sepia: ["Sepia", "sepia(0.85) contrast(1.05)"],
+  moody: ["Moody", "contrast(1.18) saturate(0.72) brightness(0.86)"],
+  fadedFilm: ["Faded Film", "contrast(0.86) saturate(0.7) brightness(1.07) sepia(0.15)"],
+  vintage: ["Vintage", "sepia(0.42) saturate(1.2) contrast(1.08) hue-rotate(-8deg)"],
+};
+const NIGHTS = [["off", "Off"], ["21-7", "9 PM to 7 AM"], ["22-6", "10 PM to 6 AM"], ["23-7", "11 PM to 7 AM"], ["always", "Always"]];
 
 // --- Kept in this browser ---------------------------------------------------
 
 const load = (key, otherwise) => { try { return JSON.parse(localStorage.getItem(`${STORE}-${key}`)) ?? otherwise; } catch { return otherwise; } };
 const save = (key, value) => { try { localStorage.setItem(`${STORE}-${key}`, JSON.stringify(value)); } catch { /* storage full */ } };
 
-// albums: the ones ticked, [{ id, title }]; mix: one of MIXES.
-const settings = { mix: "shuffle", albums: [], seconds: 15, clock: "off", ...load("settings", {}) };
+// albums: the ones ticked, [{ id, title }]; mix: one of MIXES; searches: words
+// added in Settings; removed: ids taken off the list of albums.
+const settings = {
+  mix: "shuffle", albums: [], searches: [], removed: [], seconds: 15, transition: "crossFade", filter: "original",
+  zen: false, zenSound: "ocean", zenVolume: 0.5, soundAlways: false, muted: false,
+  awake: 0, clock: "off", weather: "off", town: null, fahrenheit: usesFahrenheit(), cornerFade: false, cornerSeconds: 10,
+  night: "off", sleep: false, sleepFrom: "22:00", sleepTo: "07:00", ...load("settings", {}),
+};
 const saveSettings = () => save("settings", settings);
 let favorites = load("favorites", []);   // the photos' details, newest first
 let hidden = new Set(load("hidden", [])); // ids
+let hiddenDays = new Set(load("hidden-days", []));
+const dayOf = (photo) => (photo.t == null ? "" : new Date(photo.t * 1000).toDateString());
+const isHidden = (photo) => hidden.has(photo.id) || (hiddenDays.size > 0 && hiddenDays.has(dayOf(photo)));
 
-const feed = new Feed({
-  listOf: (id) => (id === FAVORITES.id ? favorites : OneDrive.listOf(id)),
-  isHidden: (id) => hidden.has(id),
-  seen: load("seen", []),
-});
+const isSearch = (id) => id.startsWith("search:");
+const searchSource = (words) => ({ id: `search:${words}`, title: `🔍 ${words}` });
+const listOf = (id) => (id === FAVORITES.id ? favorites : isSearch(id) ? searched(id.slice(7)) : OneDrive.listOf(id));
+const feed = new Feed({ listOf, isHidden, seen: load("seen", []) });
 const choice = () => parts(settings.mix, settings.albums, FAVORITES);
-const sources = () => [...new Set(choice().map((c) => c.source.id))].filter((id) => id !== FAVORITES.id);
+/** The OneDrive lists the choice needs; a search looks through the main ones. */
+const sources = () => [...new Set(choice().flatMap(({ source: { id } }) => (id === FAVORITES.id ? [] : isSearch(id) ? [CAMERA_ROLL.id, PICTURES.id] : [id])))];
+
+// --- Your own searches: by place, date, folder, camera or description --------
+
+let texts = new WeakMap(), found = new Map(); // photo -> its words; search -> { stamp, photos }
+const SEASONS = ["winter", "spring", "summer", "autumn fall"];
+function wordsOf(p) {
+  let text = texts.get(p);
+  if (text === undefined) {
+    const date = p.t != null && new Date(p.t * 1000);
+    const when = date ? [date.getFullYear(), date.toLocaleDateString("en", { month: "long" }), date.toLocaleDateString(undefined, { month: "long" }),
+      SEASONS[(Math.floor(((date.getMonth() + 1) % 12) / 3) + (p.lat < 0 ? 2 : 0)) % 4]] : [];
+    // A file name's numbers aren't years.
+    texts.set(p, text = plain([p.name?.replace(/\.\w+$/, "").replace(/\d+/g, " "), p.in, p.about, p.camera, p.lat != null && placeOf(p.lat, p.lng)?.words, ...when].filter(Boolean).join(" ")));
+  }
+  return text;
+}
+function searched(words) {
+  const stamp = OneDrive.listsStamp();
+  let f = found.get(words);
+  if (f?.stamp !== stamp) {
+    const wanted = plain(words);
+    found.set(words, f = { stamp, photos: OneDrive.knownPhotos().filter((p) => hasWords(wordsOf(p), wanted)) });
+  }
+  return f.photos;
+}
 
 // --- Finding photos ---------------------------------------------------------
 
 let current = null;     // { photo, source, mix, el, src }
 let history = [], forward = [];
-let upcoming = null;    // { item, ready: Promise<{ img, src } | null> }
+let upcoming = null;    // { item, loaded: { img, src }, done: a promise }
+let detour = null;      // { title, photos }: more from a day or a place, played next
+let sleeping = false;
 let busy = false, again = false, paused = false, hungry = false, timer = null;
 
 function loadLists() {
@@ -78,16 +131,73 @@ async function fetchImage(item) {
   return { img, src };
 }
 
+/** The next photo to show: from a detour while there is one. */
+function nextItem() {
+  while (detour) {
+    const photo = detour.photos.shift();
+    if (!photo) { detour = null; if (current) note("That’s all of them. Back to the shuffle."); }
+    else if (!isHidden(photo)) return { photo, source: { title: detour.title }, mix: null };
+  }
+  return feed.next(choice());
+}
+/** Zen mode passes over dark or loud red photos, and night mode over bright
+ *  ones, when the photo's colour can be told. */
+async function pickItem() {
+  for (let tries = 0; ; tries++) {
+    const looking = !detour && tries < 6 && (settings.zen || nightNow());
+    const item = nextItem();
+    if (!item || !looking || suits(await colourOf(item.photo))) return item;
+  }
+}
+function lineUp() {
+  const u = { item: null, loaded: null };
+  u.done = (async () => {
+    u.item = await pickItem();
+    if (u.item) u.loaded = await fetchImage(u.item).catch(() => null);
+  })();
+  return u;
+}
 function prepareNext() {
-  if (upcoming || forward.length) return;
-  const item = feed.next(choice());
-  if (item) upcoming = { item, ready: fetchImage(item).catch(() => null) };
+  if (!upcoming && !forward.length && !sleeping) upcoming = lineUp();
+}
+
+const colours = new Map(); // photo id -> [red, green, blue], 0 to 1, or null
+let colourMisses = 0;
+/** The average colour of OneDrive's small copy. Stops asking when this
+ *  browser isn't allowed to look at the copies. */
+async function colourOf({ id }) {
+  if (colours.has(id)) return colours.get(id);
+  if (colourMisses > 2) return null;
+  let colour = null;
+  try {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = await OneDrive.smallURL(id);
+    await Promise.race([img.decode(), new Promise((_, stop) => setTimeout(stop, 8000))]);
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }), c = canvas.getContext("2d");
+    c.imageSmoothingQuality = "high";
+    c.drawImage(img, 0, 0, 1, 1);
+    colour = [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255);
+    colourMisses = 0;
+  } catch { colourMisses++; }
+  colours.set(id, colour);
+  return colour;
+}
+function suits(colour) {
+  if (!colour) return true;
+  const [r, g, b] = colour;
+  if (nightNow() && 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45) return false;
+  if (!settings.zen) return true;
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (max < 0.12) return false;
+  const hue = !d ? 0 : 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  return !(d / max > 0.5 && max > 0.3 && (hue < 25 || hue > 290));
 }
 
 async function advance(opts = {}) {
   if (busy && opts.now) again = true; // a new choice: as soon as this one's up
-  if (busy || !OneDrive.isSignedIn()) return;
-  if (settingsOpen()) return schedule(5);
+  if (busy || sleeping || !OneDrive.isSignedIn()) return;
+  if (dialogOpen()) return schedule(5);
   loadLists(); // read again once a day
   busy = true;
   hungry = false;
@@ -96,10 +206,15 @@ async function advance(opts = {}) {
     for (let tries = 0; tries < 8; tries++) {
       let item, ready = null;
       if (forward.length) item = forward.pop();
-      else if (upcoming) { item = upcoming.item; ready = await upcoming.ready; upcoming = null; }
-      else item = feed.next(choice());
+      else {
+        const early = !!upcoming, u = upcoming ?? lineUp();
+        upcoming = null;
+        await u.done;
+        if (!u.item && early) continue; // nothing then: there may be now
+        ({ item, loaded: ready } = u);
+      }
       if (!item) return nothingToShow();
-      if (hidden.has(item.photo.id)) continue;
+      if (isHidden(item.photo)) continue;
       try {
         ready ??= await fetchImage(item);
         await present(item, ready, opts);
@@ -117,14 +232,15 @@ async function advance(opts = {}) {
 }
 
 async function goBack(opts = {}) {
-  if (busy || !history.length) return;
+  if (busy || sleeping || !history.length) return;
   busy = true;
   const item = history.pop();
   try {
     const ready = await fetchImage(item);
-    if (!hidden.has(current.photo.id)) forward.push(strip(current));
+    if (!isHidden(current.photo)) forward.push(strip(current));
     await present(item, ready, { ...opts, backward: true });
   } catch (e) {
+    clearPeek();
     $("prev").disabled = !history.length;
     if (e instanceof OneDrive.Missing) { current.el.style.transform = ""; note("That photo isn’t in OneDrive any more."); }
     else { history.push(item); trouble(e); }
@@ -152,6 +268,7 @@ function nothingToShow() {
 /** Something went wrong: keep the photo that's up, and try again. */
 function trouble(e) {
   if (current?.el) current.el.style.transform = "";
+  clearPeek();
   if (e instanceof OneDrive.SignedOut) return renewSignIn();
   OneDrive.forgetFailures();
   if (current) { note("Can’t reach OneDrive. Trying again soon."); return schedule(60); }
@@ -187,71 +304,130 @@ async function present(item, { img, src }, { backward = false, swipe = null, qui
   }
   el.append(img);
   $("stage").append(el);
-  drift(img, shape);
+  clearPeek();
+  drift(img);
   if (paused) img.getAnimations().forEach((a) => a.pause());
   const old = current;
   await transition(old?.el, el, backward, swipe, quick);
   old?.el.remove();
-  if (old && !backward && !hidden.has(old.photo.id)) history = [...history, strip(old)].slice(-HISTORY);
+  if (old && !backward && !isHidden(old.photo)) history = [...history, strip(old)].slice(-HISTORY);
   current = { ...item, el, src };
   save("seen", [...feed.seen]);
   $("prev").disabled = !history.length;
   showCaption();
+  flashCorner();
   schedule();
-  keepAwake();
+  if (!old) { keepAwake(); updateSound(); flashHint(); if (!load("guided", false)) setTimeout(showGuide, 2500); }
   prepareNext();
 }
 
 /** A slow zoom toward a random point. A wide photo on an upright screen pans
  *  slowly across instead, so the whole scene shows. */
-function drift(img, shape) {
+function drift(img) {
+  img.getAnimations().forEach((a) => a.cancel());
+  img.style.width = img.style.transformOrigin = "";
   if (reduceMotion.matches) return;
-  const timing = { duration: (settings.seconds + 4) * 1000, easing: "linear", fill: "forwards" };
-  if (shape > 1.25) {
+  const shape = (img.naturalWidth / img.naturalHeight) / (innerWidth / innerHeight);
+  const timing = { duration: (photoSeconds() + 4) * 1000, easing: "linear", fill: "forwards" };
+  if (shape > 1.25 && !img.closest(".fit")) {
     img.style.width = `${shape * 100}%`;
     const ends = ["translateX(0%)", `translateX(${-(1 - 1 / shape) * 100}%)`];
     if (Math.random() < 0.5) ends.reverse();
     img.animate(ends.map((transform) => ({ transform })), timing);
   } else {
     img.style.transformOrigin = `${30 + Math.random() * 40}% ${30 + Math.random() * 40}%`;
-    const zoom = ["scale(1)", shape < 0.8 ? "scale(1.03)" : "scale(1.09)"];
+    const zoom = ["scale(1)", img.closest(".fit") ? "scale(1.03)" : settings.zen ? "scale(1.05)" : "scale(1.09)"];
     if (Math.random() < 0.5) zoom.reverse();
     img.animate(zoom.map((transform) => ({ transform })), timing);
   }
 }
+// Turning the device: the movement starts again to suit the new shape.
+let resizeTimer = null;
+addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    const img = current?.el.querySelector("img:not(.behind)");
+    if (!img) return;
+    drift(img);
+    if (paused) img.getAnimations().forEach((a) => a.pause());
+  }, 300);
+});
 
 function transition(from, to, backward, swipe, quick) {
   if (!from) return to.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduceMotion.matches ? 0 : 900 }).finished;
   if (reduceMotion.matches) return Promise.resolve();
+  const dir = backward ? -1 : 1;
+  const play = (el, frames, ms) => el.animate(frames, { duration: quick ? Math.min(ms, 450) : ms, easing: "cubic-bezier(0.45, 0, 0.2, 1)", fill: "both" }).finished;
+  const across = (n) => ({ transform: `translateX(${n}%)` });
   if (swipe) { // carry on from where the finger let go
-    const dir = backward ? -1 : 1, w = innerWidth;
-    const timing = { duration: 340, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "both" };
+    const w = innerWidth, timing = { duration: 340, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)", fill: "both" };
     from.animate([{ transform: `translateX(${swipe.offset}px)` }, { transform: `translateX(${-dir * w}px)` }], timing);
     return to.animate([{ transform: `translateX(${dir * w + swipe.offset}px)` }, { transform: "none" }], timing).finished;
   }
-  return to.animate([{ opacity: 0 }, { opacity: 1 }], { duration: quick ? 450 : 1600, easing: "ease-in-out" }).finished;
+  if (settings.zen) return play(to, [{ opacity: 0 }, { opacity: 1 }], 4000);
+  switch (settings.transition) {
+    case "fadeToBlack":
+      to.style.opacity = 0;
+      return play(from, [{ opacity: 1 }, { opacity: 0 }], 900)
+        .then(() => play(to, [{ opacity: 0 }, { opacity: 1 }], 900)).then(() => { to.style.opacity = ""; });
+    case "slide": return play(to, [across(100 * dir), across(0)], 1100);
+    case "push": play(from, [across(0), across(-100 * dir)], 1100); return play(to, [across(100 * dir), across(0)], 1100);
+    case "zoom":
+      play(from, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(1.18)" }], 1400);
+      return play(to, [{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "scale(1)" }], 1400);
+    default: return play(to, [{ opacity: 0 }, { opacity: 1 }], 1600);
+  }
 }
 
+// While a finger drags the photo, the next or previous one follows beside it.
+let peek = null; // { el, dir }
+function showPeek(dir, dx) {
+  if (peek?.dir !== dir) {
+    clearPeek();
+    const img = dir > 0 && !forward.length ? upcoming?.loaded?.img.cloneNode() : new Image();
+    if (!img) return;
+    if (!img.src) img.src = (dir > 0 ? forward : history).at(-1)?.src ?? "";
+    const el = Object.assign(document.createElement("div"), { className: "slide" });
+    if ((img.naturalWidth / img.naturalHeight) / (innerWidth / innerHeight) < 0.8) el.classList.add("fit");
+    img.alt = "";
+    el.append(img);
+    stage.append(el);
+    peek = { el, dir };
+  }
+  peek.el.style.transform = `translateX(${dir * innerWidth + dx}px)`;
+}
+function clearPeek() { peek?.el.remove(); peek = null; }
+
+const photoSeconds = () => (settings.zen ? Math.max(30, settings.seconds) : settings.seconds);
 let ring = null;
-function schedule(seconds = settings.seconds) {
+function schedule(seconds = photoSeconds()) {
   clearTimeout(timer);
   ring?.cancel();
-  if (paused || document.hidden) return;
+  if (paused || sleeping || document.hidden) return;
   timer = setTimeout(() => advance(), seconds * 1000);
   ring = document.querySelector("#playpause .ring circle")
     .animate([{ strokeDashoffset: 232.5 }, { strokeDashoffset: 0 }], { duration: seconds * 1000, fill: "forwards" });
 }
 
-function setPaused(on) {
-  if (paused === on || (on && !current)) return;
-  paused = on;
-  document.body.classList.toggle("paused", on);
-  $("playpause").classList.toggle("is-paused", on);
-  $("playpause").setAttribute("aria-label", on ? "Play" : "Pause");
-  $("paused-pill").textContent = on ? "Paused" : "";
-  document.querySelectorAll(".slide img").forEach((i) => i.getAnimations().forEach((a) => (on ? a.pause() : a.play())));
-  keepAwake();
-  schedule();
+let resting = false; // closed with ✕ or swiped up: paused, and silent too
+function setPaused(on, rest = false) {
+  if (on && !current) return;
+  resting = on && (rest || resting);
+  updateSound();
+  if (paused !== on) {
+    paused = on;
+    document.body.classList.toggle("paused", on);
+    $("playpause").classList.toggle("is-paused", on);
+    $("playpause").setAttribute("aria-label", on ? "Play" : "Pause");
+    $("paused-pill").textContent = on ? `❚❚  Paused · ${touch ? "tap ▶ to play" : "Space to play"}` : "";
+    document.querySelectorAll(".slide img").forEach((i) => i.getAnimations().forEach((a) => (on ? a.pause() : a.play())));
+    if (!reduceMotion.matches) {
+      $("badge").textContent = on ? "❚❚  Paused" : "▶  Playing";
+      $("badge").animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1600 });
+    }
+    keepAwake();
+    schedule();
+  }
   showControls();
 }
 
@@ -267,26 +443,64 @@ function ago(date) {
 /** [the album or mix, the date taken, how long ago] */
 function caption({ photo, source, mix }) {
   const date = photo.t != null && new Date(photo.t * 1000);
+  const from = mix ? (mix === "best" ? source.title : mixTitle(mix)) : source.title;
   return [
-    mix ? (mix === "best" ? source.title : mixTitle(mix)) : source.title,
+    photo.in && photo.in !== from ? `${from} · ${photo.in}` : from,
     date ? date.toLocaleDateString(undefined, { dateStyle: "full" }) : (photo.name ?? "A photo").replace(/\.\w+$/, ""),
     date ? ago(date) : "",
   ];
 }
 
 let captionTimer = null;
+const setLine = (id, text) => { $(id).textContent = text ?? ""; $(id).hidden = !text; };
 function showCaption() {
   const { photo } = current;
   [$("kicker").textContent, $("title").textContent, $("byline").textContent] = caption(current);
-  $("links").replaceChildren();
-  // Only a tap on the link sends the place to Google Maps.
-  if (photo.lat != null) $("links").append(link("📍 Where it was taken", `https://www.google.com/maps/search/?api=1&query=${photo.lat},${photo.lng}`));
-  if (photo.web) $("links").append(link("Open in OneDrive", photo.web));
+  setLine("about", photo.about);
+  setLine("camera", photo.camera);
+  showPlace();
+  const links = [];
+  if (photo.web) links.push(link("Open in OneDrive ↗", photo.web));
+  const all = OneDrive.knownPhotos().filter((p) => !isHidden(p));
+  const more = (text, title, photos) => {
+    if (photos.length < 2) return;
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "pill-link", textContent: `${text} (${(photos.length - 1).toLocaleString()})` });
+    button.onclick = () => takeDetour(title, photos.filter((p) => p.id !== photo.id));
+    links.push(button);
+  };
+  if (photo.t != null) more("More from this day", "From one day", all.filter((p) => dayOf(p) === dayOf(photo)));
+  if (photo.lat != null) more("More from around here", "From around here", all.filter((p) => p.lat != null && kilometres(p.lat, p.lng, photo.lat, photo.lng) < NEARBY_KM));
+  $("links").replaceChildren(...links);
   showHeart();
+  toggleDislikeMenu(false);
   document.body.classList.add("credit-on");
   clearTimeout(captionTimer);
   captionTimer = setTimeout(() => document.body.classList.remove("credit-on"), CREDIT_SECONDS * 1000);
 }
+/** Plays these next (a day in order, a place shuffled), then the shuffle. */
+function takeDetour(title, photos) {
+  const day = new Set(photos.map(dayOf)).size === 1;
+  const order = new Map(photos.map((p) => [p.id, day ? p.t : Math.random()]));
+  detour = { title, photos: photos.sort((a, b) => order.get(a.id) - order.get(b.id)).slice(0, 200) };
+  upcoming = null;
+  forward = [];
+  note(`Next: ${detour.photos.length === 1 ? "1 photo" : `${detour.photos.length} photos`} ${day ? "from this day" : "from around here"}, then back to the shuffle.`);
+  setPaused(false);
+  advance({ quick: true, now: true });
+}
+/** The town, the map and the time there, all worked out on this device. Only
+ *  a tap on the map sends the position, to Google Maps. */
+function showPlace() {
+  const { lat, lng } = current.photo;
+  $("world").hidden = lat == null;
+  if (lat == null) return;
+  $("world-map").href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  const narrow = innerHeight <= 520, drawn = drawMap($("world-map").querySelector("canvas"), lat, lng, narrow ? 84 : 112, narrow ? 54 : 72);
+  $("world-map").classList.toggle("plain", !drawn);
+  $("place").textContent = placeOf(lat, lng)?.name ?? "";
+  $("world-time").textContent = timeThere(lat, lng);
+}
+setInterval(() => { if (current && !$("world").hidden) $("world-time").textContent = timeThere(current.photo.lat, current.photo.lng); }, 30e3);
 function link(text, href) {
   return Object.assign(document.createElement("a"), { className: "pill-link", textContent: text, href, target: "_blank", rel: "noopener noreferrer" });
 }
@@ -324,33 +538,111 @@ function favoriteAt(x, y) {
     { transform: "translate(-50%, -60%) scale(1.05)", opacity: 0 },
   ], { duration: 950 }).finished.then(() => heart.remove());
 }
-function hideCurrent() {
+function toggleDislikeMenu(open = $("dislike-menu").hidden) {
+  $("dislike-menu").hidden = !open;
+  $("dislike").setAttribute("aria-expanded", open);
+  $("hide-day").hidden = current?.photo.t == null;
+}
+function hideCurrent(wholeDay) {
+  toggleDislikeMenu(false);
   if (!current || busy) return;
-  hidden.add(current.photo.id);
+  if (wholeDay) hiddenDays.add(dayOf(current.photo)); else hidden.add(current.photo.id);
   save("hidden", [...hidden]);
-  if (isFavorite(current.photo)) { favorites = favorites.filter((p) => p.id !== current.photo.id); save("favorites", favorites); }
-  history = history.filter((h) => !hidden.has(h.photo.id));
-  note("You won’t see that photo again. Nothing changed in OneDrive.");
+  save("hidden-days", [...hiddenDays]);
+  favorites = favorites.filter((p) => !isHidden(p));
+  save("favorites", favorites);
+  history = history.filter((h) => !isHidden(h.photo));
+  forward = forward.filter((h) => !isHidden(h.photo));
+  note(`You won’t see ${wholeDay ? "that day" : "that photo"} again. Nothing changed in OneDrive.`);
   advance();
 }
 
+// --- Download: the original, from OneDrive ----------------------------------
+
+async function download() {
+  if (!current) return;
+  // A tab opened after waiting would be blocked, so on phones it opens first.
+  const tab = touch ? open("", "_blank") : null;
+  note("Getting the original from OneDrive…");
+  try {
+    const url = await OneDrive.originalURL(current.photo.id);
+    if (tab) { tab.opener = null; tab.location.replace(url); } else location.assign(url);
+  } catch {
+    tab?.close();
+    note("Couldn’t get the original just now. Please try again.");
+  }
+}
+
+// --- Moving ♥ Favorites to another browser ----------------------------------
+
+const FAVORITES_FORMAT = "life-on-shuffle-favorites";
+const favoriteNote = (text) => { $("fav-note").textContent = text; };
+function exportFavorites() {
+  if (!favorites.length) return favoriteNote("There are no Favorites to export yet.");
+  const text = JSON.stringify({ format: FAVORITES_FORMAT, version: 1, favorites }, null, 1);
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  Object.assign(document.createElement("a"), { href: url, download: "Life on Shuffle Favorites.json" }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10e3);
+  favoriteNote(`Exported ${favorites.length.toLocaleString()}. Import the file where you’re signed in to the same OneDrive.`);
+}
+async function importFavorites(file) {
+  let list = null;
+  try { const data = JSON.parse(await file.text()); if (data.format === FAVORITES_FORMAT) list = data.favorites; } catch { /* not one of ours */ }
+  if (!Array.isArray(list)) return favoriteNote("That isn’t a Life on Shuffle Favorites file.");
+  const have = new Set(favorites.map((p) => p.id)), added = [];
+  for (const p of list) {
+    if (typeof p?.id !== "string" || !/^[\w!.-]{1,200}$/.test(p.id) || have.has(p.id)) continue;
+    have.add(p.id);
+    const clean = { id: p.id };
+    for (const key of ["w", "h", "t"]) if (Number.isFinite(p[key])) clean[key] = p[key];
+    if (Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180) { clean.lat = Number(p.lat); clean.lng = Number(p.lng); }
+    for (const key of ["name", "in", "about", "camera"]) if (typeof p[key] === "string") clean[key] = p[key].slice(0, 400);
+    if (/^https:\/\/(onedrive\.live\.com|1drv\.ms|[\w-]+\.sharepoint\.com)[/?]/.test(p.web)) clean.web = p.web;
+    added.push(clean);
+  }
+  favorites = [...favorites, ...added].slice(0, FAVORITES_KEEP);
+  save("favorites", favorites);
+  showHeart();
+  showFavoritesCount();
+  favoriteNote(added.length ? `Added ${added.length.toLocaleString()} to ♥ Favorites.` : "Nothing new: those are already in ♥ Favorites.");
+}
+function showFavoritesCount() { $("favorites-count").textContent = favorites.length ? `${favorites.length.toLocaleString()} saved` : `${touch ? "double-tap" : "double-click"} a photo to add it`; }
+
 // --- Controls, messages and the clock ---------------------------------------
 
-let controlsTimer = null, noteTimer = null;
+let controlsTimer = null, noteTimer = null, lastUsed = 0;
 function showControls() {
-  if (settingsOpen()) return;
+  if (dialogOpen()) return;
+  if (Date.now() - lastUsed > 30e3) { lastUsed = Date.now(); keepAwake(); } // the time awake starts again
   document.body.classList.add("controls");
-  document.body.classList.remove("idle");
+  document.body.classList.remove("idle", "nav-off");
   clearTimeout(controlsTimer);
   controlsTimer = setTimeout(hideControls, CONTROLS_SECONDS * 1000);
 }
 function hideControls() {
   clearTimeout(controlsTimer);
-  if (settingsOpen()) return; // or the pointer would vanish over Settings
+  if (dialogOpen()) return; // or the pointer would vanish over Settings
   // Someone using the keyboard keeps the button they're on.
   if (document.activeElement?.matches("button:focus-visible, a:focus-visible") || !$("status").hidden) { controlsTimer = setTimeout(hideControls, 1000); return; }
   document.body.classList.remove("controls", "credit-on");
   document.body.classList.add("idle");
+  toggleDislikeMenu(false);
+}
+/** A tap or click on the photo: ‹ ❚❚ › go at once, so the caption's links are
+ *  free, and the rest follows a moment later. */
+function photoTap() {
+  const b = document.body.classList;
+  if (!$("dislike-menu").hidden) return toggleDislikeMenu(false);
+  if (!b.contains("controls") || b.contains("nav-off") || sleeping) return showControls();
+  b.add("nav-off");
+  b.remove("credit-on", "hint");
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(hideControls, LINGER_SECONDS * 1000);
+}
+function flashHint() {
+  $("hint").textContent = touch ? "Swipe for photos · tap for buttons · double-tap for ♥" : "F for full screen · ← → · Space pauses · double-click for ♥";
+  document.body.classList.add("hint");
+  setTimeout(() => document.body.classList.remove("hint"), 10e3);
 }
 function note(text, seconds = 4) {
   $("note").textContent = text;
@@ -376,7 +668,7 @@ function welcome(title = "Life on Shuffle", message = "Your own photos from OneD
 let clockTimer = null;
 function showClock() {
   clearTimeout(clockTimer);
-  $("clock").hidden = settings.clock === "off";
+  $("clock").hidden = settings.clock === "off" || sleeping;
   if ($("clock").hidden) return;
   const now = new Date();
   $("clock-time").textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -384,41 +676,169 @@ function showClock() {
   clockTimer = setTimeout(showClock, 60050 - (now % 60000));
 }
 
-// The screen stays on while photos play. Safari grants this only in a tap,
-// so it's asked for again on each one.
-let wakeLock = null;
+/** The clock and weather can fade a while after each new photo. */
+let cornerTimer = null;
+function flashCorner() {
+  document.body.classList.toggle("corner-fade", settings.cornerFade);
+  document.body.classList.add("corner-on");
+  clearTimeout(cornerTimer);
+  if (settings.cornerFade) cornerTimer = setTimeout(() => document.body.classList.remove("corner-on"), settings.cornerSeconds * 1000);
+}
+// On an upright screen the caption sits above the clock and weather.
+new ResizeObserver(() => {
+  const h = $("corner").offsetHeight;
+  document.documentElement.style.setProperty("--corner-lift", h ? `${h + 14}px` : "0px");
+}).observe($("corner"));
+
+let weatherTimer = null;
+function showWeather() {
+  const now = load("weather", null), { town } = settings;
+  const on = settings.weather !== "off" && town && now?.town === town.name && !sleeping;
+  $("weather").hidden = !on;
+  if (!on) return;
+  $("weather").textContent = weatherText(now, settings.fahrenheit, settings.weather === "tempSky");
+  $("weather").href = forecastURL(town);
+  $("weather").title = `Weather in ${town.name}. Opens the full forecast on AccuWeather.`;
+}
+async function updateWeather() {
+  clearTimeout(weatherTimer);
+  weatherTimer = setTimeout(updateWeather, 300e3);
+  showWeather();
+  const { town } = settings, last = load("weather", null);
+  if (settings.weather === "off" || !town || sleeping || document.hidden) return;
+  if (last?.town === town.name && Date.now() - last.at < 1800e3) return;
+  try {
+    const now = await weatherAt(town);
+    save("weather", { ...now, town: town.name, at: Date.now() });
+    showWeather();
+  } catch { /* keep the last reading */ }
+}
+
+// --- Night mode, the filter, and sleeping overnight -------------------------
+
+/** Whether a time of day (in minutes) is between two, across midnight or not. */
+const between = (from, to, at = new Date()) => {
+  const now = at.getHours() * 60 + at.getMinutes();
+  return from > to ? now >= from || now < to : now >= from && now < to;
+};
+function nightNow() {
+  if (settings.night === "always") return true;
+  const [from, to] = settings.night.split("-").map(Number);
+  return to > 0 && between(from * 60, to * 60);
+}
+function applyFilter() {
+  const filter = FILTERS[settings.filter]?.[1] ?? "", night = nightNow();
+  stage.style.filter = [filter, night ? "brightness(0.62) saturate(0.85)" : ""].filter(Boolean).join(" ") || "none";
+  $("world-map").querySelector("canvas").style.filter = filter || "none";
+  document.body.classList.toggle("night", night);
+}
+
+let awakeTonight = false; // "Show photos anyway", until the morning
+const minutes = (time) => { const [h, m] = time.split(":").map(Number); return h * 60 + m; };
+function checkSleep() {
+  const night = settings.sleep && between(minutes(settings.sleepFrom), minutes(settings.sleepTo));
+  if (!night) awakeTonight = false;
+  const should = night && !awakeTonight && OneDrive.isSignedIn();
+  if (should === sleeping) return;
+  sleeping = should;
+  document.body.classList.toggle("sleeping", sleeping);
+  $("sleep").hidden = !sleeping;
+  const wake = new Date();
+  wake.setHours(0, minutes(settings.sleepTo), 0, 0);
+  $("sleep-text").textContent = `Sleeping until ${wake.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
+  if (sleeping) { upcoming = null; toggleDislikeMenu(false); status(null); schedule(); }
+  else advance({ now: true });
+  showClock();
+  showWeather();
+  updateSound();
+  keepAwake();
+}
+function stayAwake() { awakeTonight = true; checkSleep(); }
+setInterval(() => { applyFilter(); checkSleep(); }, 30e3);
+
+// --- Zen mode's sound --------------------------------------------------------
+
+const hasSound = () => (settings.zen || settings.soundAlways) && settings.zenSound !== "off";
+async function updateSound() {
+  $("mute").hidden = !hasSound();
+  $("mute").classList.toggle("is-muted", settings.muted);
+  $("mute").title = settings.muted ? "Unmute sound" : "Mute sound";
+  $("mute").setAttribute("aria-label", $("mute").title);
+  const on = hasSound() && current && !sleeping && !resting && !document.hidden;
+  const waiting = await Sound.play(on ? { sound: settings.zenSound, volume: settings.zenVolume, muted: settings.muted } : null);
+  if (waiting && !settings.muted && !dialogOpen()) note(touch ? "Tap for sound" : "Click or press a key for sound", 6);
+}
+
+// --- Keeping the screen on ---------------------------------------------------
+
+// While photos play, or for a time after the last tap or mouse move. Safari
+// grants this only in a tap, so it's asked for again on each one.
+let wakeLock = null, awakeTimer = null, awakeUntil = Infinity;
 async function keepAwake() {
-  if (paused || document.hidden) { wakeLock?.release(); wakeLock = null; return; }
+  clearTimeout(awakeTimer);
+  awakeUntil = settings.awake ? Date.now() + settings.awake * 60e3 : Infinity;
+  if (settings.awake) awakeTimer = setTimeout(() => { wakeLock?.release(); wakeLock = null; }, settings.awake * 60e3);
+  if (document.hidden || (!settings.awake && (paused || sleeping))) { wakeLock?.release(); wakeLock = null; return; }
   if (wakeLock || !current || !navigator.wakeLock) return;
   try {
     wakeLock = await navigator.wakeLock.request("screen");
     wakeLock.addEventListener("release", () => { wakeLock = null; });
   } catch { /* not without a tap, or in low power mode */ }
 }
-for (const type of ["click", "touchend", "keydown"]) addEventListener(type, keepAwake, true);
+for (const type of ["click", "touchend", "keydown"]) addEventListener(type, () => { if (!wakeLock) keepAwake(); }, true);
 document.addEventListener("visibilitychange", () => {
+  updateSound();
   if (document.hidden) { clearTimeout(timer); return; }
   showClock();
+  checkSleep();
+  applyFilter();
+  updateWeather();
   keepAwake();
   if (current && OneDrive.isSignedIn()) schedule();
 });
 
+// --- Full screen -------------------------------------------------------------
+
+const root = document.documentElement;
 const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
-const goFullscreen = document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen;
-$("fullscreen").hidden = !goFullscreen || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches || navigator.standalone === true;
+const goFullscreen = (document.fullscreenEnabled || document.webkitFullscreenEnabled) && (root.requestFullscreen ?? root.webkitRequestFullscreen);
+const isApp = navigator.standalone === true || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+const isMacLike = /Mac|iPhone|iPad/.test(navigator.platform);
+const device = /iPhone|iPad/.test(navigator.userAgent) || (isMacLike && navigator.maxTouchPoints > 1) ? "apple" : /Android/.test(navigator.userAgent) ? "android" : "desktop";
 function toggleFullscreen() {
-  if (fullscreenElement()) (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
-  else goFullscreen?.call(document.documentElement)?.catch?.(() => {});
+  if (fullscreenElement()) return void (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+  if (!goFullscreen || isApp) return showGuide("tab-full");
+  try { goFullscreen.call(root)?.catch?.(() => showGuide("tab-full")); } catch { showGuide("tab-full"); }
 }
+function showFullscreen() {
+  const full = !!fullscreenElement();
+  $("fullscreen").hidden = isApp;
+  $("close").hidden = !(isApp || full);
+  $("full-message").textContent = isApp ? "Life on Shuffle is already open as an app, without the browser’s bars."
+    : full ? "Life on Shuffle is in full screen now. To leave, use ✕, or Esc on a keyboard."
+    : goFullscreen ? "Open the slideshow full screen here. To leave, show the buttons and use ✕, or press Esc."
+    : "This browser can’t open the page full screen, but it can open like an app.";
+  $("full-action").hidden = isApp || !(goFullscreen || full);
+  $("full-action").textContent = full ? "Leave full screen" : "Enter full screen";
+  for (const part of document.querySelectorAll("[data-device]")) part.hidden = isApp || full || part.dataset.device !== device;
+}
+for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, showFullscreen);
+$("full-action").onclick = () => { closeGuide(); toggleFullscreen(); };
+/** ✕: rests, then leaves full screen or closes the app's window, where a page can. */
+$("close").onclick = () => {
+  setPaused(true, true);
+  if (fullscreenElement()) return toggleFullscreen();
+  close();
+  setTimeout(() => note(touch ? "Paused, sound off. To close, swipe up from the bottom of the screen." : "Paused, sound off. You can close this window.", 6), 300);
+};
 
 // --- Taps, swipes, the mouse and keys ---------------------------------------
 //   Swipe       next or previous        Tap     show or hide the controls
 //   Double-tap  add to ♥ Favorites      Hold    Settings
+//   Swipe up    pause and stop the sound
 
 let lastTouch = 0, gesture = null, tapTimer = null, lastTap = null;
 const fromTouch = () => Date.now() - lastTouch < 800;
-const toggleControls = () => (document.body.classList.contains("controls") ? hideControls() : showControls());
-const stage = $("stage");
 
 stage.addEventListener("touchstart", (e) => {
   lastTouch = Date.now();
@@ -426,28 +846,32 @@ stage.addEventListener("touchstart", (e) => {
   if (e.touches.length !== 1) { gesture = null; return; }
   const { clientX: x, clientY: y } = e.touches[0];
   const g = gesture = { x, y, dx: 0, at: Date.now(), dragging: false, off: false };
-  g.hold = setTimeout(() => { g.off = true; if (OneDrive.isSignedIn()) openSettings(); }, 650);
+  g.hold = setTimeout(() => { g.off = g.held = true; if (OneDrive.isSignedIn()) openSettings(); }, 650);
 }, { passive: true });
 stage.addEventListener("touchmove", (e) => {
   lastTouch = Date.now();
   const g = gesture;
-  if (!g || g.off) return;
-  const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+  if (!g) return;
+  g.dy = e.touches[0].clientY - g.y;
+  if (g.off) return;
+  const dx = e.touches[0].clientX - g.x, { dy } = g;
   if (!g.dragging) {
     if (Math.hypot(dx, dy) < 12) return;
     clearTimeout(g.hold);
-    if (Math.abs(dx) < Math.abs(dy) || busy || !current) { g.off = true; return; }
+    if (Math.abs(dx) < Math.abs(dy) || busy || !current || sleeping) { g.off = true; return; }
     g.dragging = true;
   }
   e.preventDefault();
   g.dx = dx > 0 && !history.length ? dx * 0.25 : dx; // nothing to go back to: resist
   current.el.style.transform = `translateX(${g.dx}px)`;
+  if (g.dx < 0) showPeek(1, g.dx); else if (history.length) showPeek(-1, g.dx); else clearPeek();
 }, { passive: false });
 stage.addEventListener("touchend", (e) => {
   lastTouch = Date.now();
   const g = gesture;
   gesture = null;
   clearTimeout(g?.hold);
+  if (g?.off && !g.held && g.dy < -90 && current && !sleeping) { setPaused(true, true); note("Paused, sound off. Tap ▶ to carry on."); }
   if (!g || g.off) return;
   if (g.dragging) {
     const flick = Math.abs(g.dx) / (Date.now() - g.at) > 0.45 && Math.abs(g.dx) > 20;
@@ -457,6 +881,7 @@ stage.addEventListener("touchend", (e) => {
     else {
       current.el.animate([{ transform: `translateX(${g.dx}px)` }, { transform: "none" }], { duration: 220, easing: "ease-out" });
       current.el.style.transform = "";
+      clearPeek();
     }
     return;
   }
@@ -468,38 +893,133 @@ stage.addEventListener("touchend", (e) => {
     return;
   }
   lastTap = { x, y, at: Date.now() };
-  tapTimer = setTimeout(toggleControls, 300);
+  tapTimer = setTimeout(photoTap, 300);
 });
 stage.addEventListener("touchcancel", () => {
   clearTimeout(gesture?.hold);
   if (gesture?.dragging && current) current.el.style.transform = "";
+  clearPeek();
   gesture = null;
 });
 stage.addEventListener("click", (e) => {
   if (fromTouch()) return;
   clearTimeout(tapTimer);
-  if (e.detail === 1) tapTimer = setTimeout(toggleControls, 260);
+  if (e.detail === 1) tapTimer = setTimeout(photoTap, 260);
 });
 stage.addEventListener("dblclick", (e) => { if (!fromTouch()) favoriteAt(e.clientX, e.clientY); });
-addEventListener("mousemove", (e) => { if (!fromTouch() && (e.movementX || e.movementY)) showControls(); });
+addEventListener("mousemove", (e) => {
+  if (fromTouch() || !(e.movementX || e.movementY)) return;
+  // After a click on the photo, ‹ ❚❚ › stay away while the mouse goes to the caption.
+  if (document.body.classList.contains("nav-off") && document.body.classList.contains("controls")) {
+    clearTimeout(controlsTimer);
+    controlsTimer = setTimeout(hideControls, LINGER_SECONDS * 1000);
+  } else showControls();
+});
 document.addEventListener("focusin", showControls);
 addEventListener("keydown", (e) => {
-  if (settingsOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (dialogOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.key === " " || e.key === "Enter") && e.target.closest("button, a")) return;
   showControls();
+  if (sleeping) { if (e.key === " ") { e.preventDefault(); stayAwake(); } return; }
   if (e.key === " ") { e.preventDefault(); setPaused(!paused); }
   else if (e.key === "ArrowRight") advance({ quick: true });
   else if (e.key === "ArrowLeft") goBack({ quick: true });
   else if (e.key === "l" || e.key === "L") toggleFavorite();
   else if (e.key === "f" || e.key === "F") toggleFullscreen();
+  else if (e.key === "?") showGuide();
+  else if (e.key === "Escape") toggleDislikeMenu(false);
 });
 $("next").onclick = () => { showControls(); advance({ quick: true }); };
 $("prev").onclick = () => { showControls(); goBack({ quick: true }); };
 $("playpause").onclick = () => setPaused(!paused);
 $("favorite").onclick = () => { showControls(); toggleFavorite(); };
-$("dislike").onclick = hideCurrent;
+$("dislike").onclick = () => { showControls(); toggleDislikeMenu(); };
+$("hide-photo").onclick = () => hideCurrent(false);
+$("hide-day").onclick = () => hideCurrent(true);
+$("download").onclick = download;
+$("mute").onclick = () => { settings.muted = !settings.muted; saveSettings(); updateSound(); showControls(); };
+$("help").onclick = () => showGuide();
+$("wake").onclick = stayAwake;
 $("fullscreen").onclick = toggleFullscreen;
 $("gear").onclick = openSettings;
+
+// iPhone and iPad show no tips over a button, even with a mouse or trackpad.
+if (touch) {
+  const tip = Object.assign(document.createElement("div"), { id: "tip", className: "pill", hidden: true });
+  document.body.append(tip);
+  let tipTimer = null;
+  const away = () => { clearTimeout(tipTimer); tip.hidden = true; };
+  addEventListener("pointerover", (e) => {
+    away();
+    const b = e.pointerType === "mouse" && e.target.closest(".round, .edge, #playpause, #weather");
+    if (!b || !b.title) return;
+    tipTimer = setTimeout(() => {
+      tip.textContent = b.title;
+      tip.hidden = false;
+      const at = b.getBoundingClientRect(), side = at.left > innerWidth * 0.7;
+      const x = side ? at.left - tip.offsetWidth - 10 : at.left + at.width / 2 - tip.offsetWidth / 2;
+      const y = side ? at.top + at.height / 2 - tip.offsetHeight / 2 : at.top > 80 ? at.top - tip.offsetHeight - 10 : at.bottom + 10;
+      tip.style.left = `${Math.max(10, x)}px`;
+      tip.style.top = `${y}px`;
+    }, 500);
+  });
+  addEventListener("pointerout", away);
+  addEventListener("pointerdown", away);
+}
+
+// --- The guide, and the tabs it shares with Settings ------------------------
+
+const dialogOpen = () => !!document.querySelector("dialog[open]");
+function bindTabs(dialog) {
+  const tabs = [...dialog.querySelectorAll("[role=tab]")];
+  const select = (tab) => {
+    for (const t of tabs) {
+      t.setAttribute("aria-selected", t === tab);
+      t.tabIndex = t === tab ? 0 : -1;
+      $(t.getAttribute("aria-controls")).hidden = t !== tab;
+    }
+    dialog.querySelector(".panel-body").scrollTop = 0;
+  };
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => select(tab);
+    tab.onkeydown = (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: -1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = tabs.at(to % tabs.length);
+      select(next);
+      next.focus();
+    };
+  });
+  select(tabs[0]);
+}
+bindTabs($("settings"));
+bindTabs($("guide"));
+document.body.classList.toggle("touch", touch);
+document.body.classList.toggle("phone", touch && Math.min(screen.width, screen.height) < 700);
+for (const item of document.querySelectorAll("#guide-icons li")) { // the real buttons' icons
+  const icon = Object.assign(document.createElement("span"), { className: "g" }), words = document.createElement("span");
+  words.append(...item.childNodes);
+  for (const id of item.dataset.icon.split(" ")) icon.append(...[...$(id).querySelectorAll("svg:not(.ring, .i-play)")].map((svg) => svg.cloneNode(true)));
+  item.append(icon, words);
+}
+function showGuide(tab = "tab-guide") {
+  if (dialogOpen()) { if (!load("guided", false)) setTimeout(showGuide, 2500); return; }
+  if (typeof tab !== "string") tab = "tab-guide";
+  showFullscreen();
+  $(tab).click();
+  document.body.classList.remove("controls", "idle");
+  $("guide").showModal();
+  $(tab).focus({ preventScroll: true });
+}
+function closeGuide() {
+  $("guide").close();
+  save("guided", true);
+  showControls();
+}
+$("guide-done").onclick = closeGuide;
+$("guide").addEventListener("cancel", (e) => { e.preventDefault(); closeGuide(); });
+$("guide").addEventListener("click", (e) => { if (e.target === $("guide")) closeGuide(); });
 
 // --- Settings ---------------------------------------------------------------
 
@@ -508,11 +1028,12 @@ let chosenBefore = "";
 const choiceKey = () => JSON.stringify([settings.mix, settings.albums.map((a) => a.id)]);
 
 function openSettings() {
-  if (settingsOpen()) return;
+  if (dialogOpen()) return;
   chosenBefore = choiceKey();
   $("account").textContent = OneDrive.accountName() ? `Signed in as ${OneDrive.accountName()}` : "Signed in";
-  $("hidden-summary").textContent = hidden.size ? `${hidden.size} ${hidden.size === 1 ? "photo" : "photos"}` : "Nothing hidden";
-  $("unhide").hidden = !hidden.size;
+  showHidden();
+  showFavoritesCount();
+  $("tab-photos").click();
   $("find").value = "";
   showMixes();
   showChosen();
@@ -531,6 +1052,7 @@ function closeSettings() {
   upcoming = null;
   forward = [];
   loadLists();
+  detour = null;
   setPaused(false);
   advance({ now: true });
 }
@@ -567,8 +1089,10 @@ function showChosen() {
   const summary = document.createElement("span");
   summary.textContent = !total ? "None ticked yet." : total === 1 ? "Playing 1 album:" : `Shuffling ${total} albums together:`;
   $("chosen").replaceChildren(summary, ...settings.albums.map((a) => {
-    const list = OneDrive.listState(a.id), n = list?.photos.length;
-    const found = n ? ` (${n.toLocaleString()}${list.state === "reading" ? "+" : ""})` : list?.state === "done" ? " (no photos)" : "";
+    const n = listOf(a.id).length;
+    const states = (isSearch(a.id) ? [CAMERA_ROLL.id, PICTURES.id] : a.id === FAVORITES.id ? [] : [a.id]).map((id) => OneDrive.listState(id)?.state);
+    const finding = states.some((s) => !s || s === "reading");
+    const found = n ? ` (${n.toLocaleString()}${finding ? "+" : ""})` : finding ? " (looking…)" : " (no photos)";
     const chip = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: `${a.title}${found} ✕` });
     chip.setAttribute("aria-label", `Remove ${a.title}`);
     chip.onclick = () => { choose(a, false); $("albums-title").focus({ preventScroll: true }); };
@@ -579,6 +1103,13 @@ function showChosen() {
 /** A row to tick, with an Open button for a folder that may hold others. */
 function row(source, open = null) {
   const div = Object.assign(document.createElement("div"), { className: "row" });
+  if (editing && !open && source.id !== FAVORITES.id) {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "remove", textContent: "−" });
+    button.setAttribute("aria-label", `Take ${source.title} off the list`);
+    button.onclick = () => takeOff(source);
+    div.append(button, source.title);
+    return div;
+  }
   const label = document.createElement("label");
   const box = Object.assign(document.createElement("input"), { type: "checkbox", value: source.id, checked: isChosen(source.id) });
   box.onchange = () => choose(source, box.checked);
@@ -597,11 +1128,12 @@ function row(source, open = null) {
 }
 const message = (text) => Object.assign(document.createElement("p"), { textContent: text });
 
-let albumRows = [CAMERA_ROLL, PICTURES], folderRows = [], trail = [], albumsNote = "", foldersNote = "", folderRun = 0;
+let editing = false, albumRows = [], folderRows = [], trail = [], albumsNote = "", foldersNote = "", folderRun = 0;
 function drawRows() {
   const wanted = $("find").value.trim().toLocaleLowerCase();
   const fits = (s) => s.title.toLocaleLowerCase().includes(wanted);
-  const a = albumRows.filter(fits), f = folderRows.filter(fits);
+  const listed = [{ ...FAVORITES, count: favorites.length }, ...settings.searches.map(searchSource), CAMERA_ROLL, PICTURES, ...albumRows];
+  const a = listed.filter((s) => fits(s) && !settings.removed.includes(s.id)), f = folderRows.filter(fits);
   $("album-list").replaceChildren(...a.map((s) => row(s)), ...(albumsNote ? [message(albumsNote)] : []));
   $("folder-list").replaceChildren(...f.map((s) => row(s, () => { trail.push(s); $("find").value = ""; showFolders(); $("crumbs").focus({ preventScroll: true }); })),
     ...(foldersNote ? [message(foldersNote)] : !f.length ? [message(wanted ? "No folder here has that name." : "No folders in here.")] : []));
@@ -613,13 +1145,44 @@ function drawRows() {
 }
 $("find").oninput = drawRows;
 
+/** Edit list: albums never used leave the list; a search is forgotten. */
+function takeOff(source) {
+  if (isSearch(source.id)) settings.searches = settings.searches.filter((w) => searchSource(w).id !== source.id);
+  else settings.removed.push(source.id);
+  choose(source, false);
+  showEditing();
+}
+function showEditing() {
+  $("edit-list").textContent = editing ? "Done editing" : "Edit list";
+  $("edit-list").setAttribute("aria-pressed", editing);
+  $("restore").hidden = !editing || !settings.removed.length;
+  $("restore").textContent = `Bring back ${settings.removed.length} removed`;
+  drawRows();
+}
+$("edit-list").onclick = () => { editing = !editing; showEditing(); };
+$("restore").onclick = () => { settings.removed = []; saveSettings(); showEditing(); };
+
+$("search-form").onsubmit = (e) => {
+  e.preventDefault();
+  const words = $("search-words").value.trim().replace(/\s+/g, " ").slice(0, 60);
+  if (!plain(words).trim()) return;
+  $("search-words").value = "";
+  const same = settings.searches.find((w) => plain(w) === plain(words)) ?? words;
+  settings.searches = [same, ...settings.searches.filter((w) => w !== same)].slice(0, 8);
+  // One that no longer fits in the list stops playing, too.
+  settings.albums = settings.albums.filter((a) => !isSearch(a.id) || settings.searches.some((w) => searchSource(w).id === a.id));
+  choose(searchSource(same), true);
+  drawRows();
+  $("search-note").textContent = `Added ${same}. It fills up as your photos are read.`;
+};
+
 const why = (e) => (e instanceof OneDrive.SignedOut ? "Your sign-in ran out. Press Done to sign in again." : "Couldn’t reach OneDrive just now.");
 async function showAlbums() {
   albumsNote = "Looking for your albums…";
   drawRows();
   try {
     const found = await OneDrive.albums();
-    albumRows = [CAMERA_ROLL, PICTURES, ...found];
+    albumRows = found;
     albumsNote = found.length ? "" : "OneDrive didn’t list any albums. You can tick folders below instead.";
   } catch (e) {
     albumsNote = why(e);
@@ -650,19 +1213,82 @@ $("seconds").oninput = () => {
   saveSettings();
   schedule();
 };
-$("clock-style").value = settings.clock;
-$("clock-style").onchange = () => { settings.clock = $("clock-style").value; saveSettings(); showClock(); };
+/** A menu, box or slider that keeps one setting. */
+function menu(id, items, key, changed = () => {}) {
+  $(id).replaceChildren(...items.map(([value, title]) => new Option(title, value)));
+  const at = items.findIndex(([value]) => value === settings[key]);
+  $(id).selectedIndex = Math.max(0, at);
+  $(id).onchange = () => { settings[key] = items[$(id).selectedIndex][0]; saveSettings(); changed(); };
+}
+function tick(id, key, changed) {
+  $(id).checked = settings[key];
+  $(id).onchange = () => { settings[key] = $(id).checked; saveSettings(); changed(); };
+}
+menu("transition", TRANSITIONS, "transition");
+menu("filter", Object.entries(FILTERS).map(([id, [title]]) => [id, title]), "filter", applyFilter);
+menu("zen-sound", Sound.SOUNDS, "zenSound", updateSound);
+menu("awake", AWAKE, "awake", keepAwake);
+menu("clock-style", [["off", "Off"], ["time", "Time"], ["timeAndDate", "Time and date"]], "clock", showClock);
+menu("weather-style", [["off", "Off"], ["temp", "Temperature"], ["tempSky", "Temperature and sky"]], "weather", updateWeather);
+menu("night", NIGHTS, "night", applyFilter);
+tick("zen", "zen", () => { upcoming = null; updateSound(); });
+tick("sound-always", "soundAlways", updateSound);
+tick("corner-fade", "cornerFade", flashCorner);
+tick("sleep-on", "sleep", () => { awakeTonight = false; checkSleep(); });
+$("zen-volume").value = settings.zenVolume;
+$("zen-volume").oninput = () => { settings.zenVolume = Number($("zen-volume").value); saveSettings(); updateSound(); };
+$("corner-seconds").value = settings.cornerSeconds;
+$("corner-seconds").onchange = () => {
+  settings.cornerSeconds = Math.min(600, Math.max(1, Math.round(Number($("corner-seconds").value)) || 10));
+  settings.cornerFade = $("corner-fade").checked = true; // a number means fading is wanted
+  $("corner-seconds").value = settings.cornerSeconds;
+  saveSettings();
+  flashCorner();
+};
+for (const [id, key] of [["sleep-from", "sleepFrom"], ["sleep-to", "sleepTo"]]) {
+  $(id).value = settings[key];
+  $(id).onchange = () => { settings[key] = $(id).value || settings[key]; $(id).value = settings[key]; saveSettings(); awakeTonight = false; checkSleep(); };
+}
+$("weather-unit").value = settings.fahrenheit ? "f" : "c";
+$("weather-unit").onchange = () => { settings.fahrenheit = $("weather-unit").value === "f"; saveSettings(); showWeather(); };
+$("weather-place").value = settings.town?.name ?? "";
+$("weather-note").textContent = "Only the town you type is sent, to Open-Meteo. Nothing from your photos is.";
+$("weather-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const typed = $("weather-place").value.trim(), say = (text) => { $("weather-note").textContent = text; };
+  if (!typed) return say("Type a town first.");
+  say("Looking it up…");
+  try {
+    const town = await findTown(typed);
+    if (!town) return say(`Couldn’t find “${typed}”. Try adding the state or country after a comma.`);
+    settings.town = town;
+    if (settings.weather === "off") $("weather-style").value = settings.weather = "tempSky";
+    saveSettings();
+    $("weather-place").value = town.name;
+    say(`Showing the weather for ${town.name}.`);
+    updateWeather();
+  } catch { say("Couldn’t reach the weather service. Please try again."); }
+};
+$("fav-export").onclick = exportFavorites;
+$("fav-import").onclick = () => $("fav-file").click();
+$("fav-file").onchange = () => { const [file] = $("fav-file").files; if (file) importFavorites(file); $("fav-file").value = ""; };
+function showHidden() {
+  const count = (n, one, many) => (n ? [`${n.toLocaleString()} ${n === 1 ? one : many}`] : []);
+  $("hidden-summary").textContent = [...count(hidden.size, "photo", "photos"), ...count(hiddenDays.size, "whole day", "whole days")].join(" and ") || "Nothing hidden";
+  $("unhide").hidden = !hidden.size && !hiddenDays.size;
+}
 $("unhide").onclick = () => {
   hidden.clear();
+  hiddenDays.clear();
   save("hidden", []);
-  $("hidden-summary").textContent = "Nothing hidden";
-  $("unhide").hidden = true;
+  save("hidden-days", []);
+  showHidden();
 };
 $("sign-out").onclick = async () => {
   await OneDrive.signOut();
-  // Everything about the photos goes; the time on each photo and the clock stay.
-  for (const key of ["seen", "favorites", "hidden"]) localStorage.removeItem(`${STORE}-${key}`);
-  Object.assign(settings, { mix: "shuffle", albums: [] });
+  // Everything about the photos goes; how the slideshow looks and sounds stays.
+  for (const key of ["seen", "favorites", "hidden", "hidden-days"]) localStorage.removeItem(`${STORE}-${key}`);
+  Object.assign(settings, { mix: "shuffle", albums: [], searches: [], removed: [] });
   saveSettings();
   location.reload();
 };
@@ -671,6 +1297,9 @@ $("sign-out").onclick = async () => {
 
 async function start() {
   showClock();
+  applyFilter();
+  showFullscreen();
+  updateWeather();
   const { CLIENT_ID = "" } = await import("./config.js").catch(() => ({}));
   if (!CLIENT_ID) return status("Almost ready", "This page still needs its Microsoft app ID. The README says how to add it.");
   OneDrive.setClientID(CLIENT_ID);
@@ -678,6 +1307,13 @@ async function start() {
   if (back && !back.ok) return welcome(back.quiet ? "Please sign in again" : "Life on Shuffle", back.quiet ? "Microsoft asks again now and then. Your albums and settings are still here." : back.message);
   if (!OneDrive.isSignedIn()) return welcome();
   loadLists();
+  loadPlaces().then((ok) => {
+    if (!ok) return;
+    texts = new WeakMap(); // searches can go by place now
+    found.clear();
+    if (current) showPlace();
+  });
+  checkSleep();
   if (back && !back.quiet && !load("started", false)) {
     // The first time: choose what to show before anything plays.
     save("started", true);

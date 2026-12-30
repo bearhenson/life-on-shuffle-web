@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Only this page's own code runs, and it can talk only to Microsoft's
-       sign-in and OneDrive (Microsoft Graph). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+       sign-in and OneDrive (Microsoft Graph), and to Open-Meteo for the
+       weather in the town typed in Settings. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Life on Shuffle</title>
@@ -24,7 +25,16 @@
 <body>
   <main id="stage" aria-label="Your photos"></main>
   <div id="shade"></div>
-  <div id="clock" hidden aria-hidden="true"><div id="clock-time"></div><div id="clock-date"></div></div>
+  <!-- Bottom right: the weather (a tap opens the forecast) above the clock -->
+  <div id="corner">
+    <a id="weather" target="_blank" rel="noopener noreferrer" hidden></a>
+    <div id="clock" hidden aria-hidden="true"><div id="clock-time"></div><div id="clock-date"></div></div>
+  </div>
+  <!-- Asleep overnight: shown on the black screen after a tap or a mouse move -->
+  <div id="sleep" hidden>
+    <p id="sleep-text"></p>
+    <button type="button" class="quiet" id="wake">Show photos anyway</button>
+  </div>
 
   <button class="edge" id="prev" title="Previous photo (←)" aria-label="Previous photo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="edge" id="next" title="Next photo (→)" aria-label="Next photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -33,31 +43,53 @@
     <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>
     <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.3 0-1.7L9.6 4.3C8.9 3.9 8 4.4 8 5.2Z"/></svg>
   </button>
+  <div id="badge" aria-hidden="true"></div>
   <div id="paused-pill" class="pill" role="status"></div>
+  <!-- Only when the page fills the screen -->
+  <button class="round" id="close" title="Close" aria-label="Close" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
 
-  <!-- The caption: which album or mix, when it was taken, how long ago -->
+  <!-- The caption: which album or mix, when, where, and what with -->
   <section id="credit" aria-label="About this photo">
     <div id="kicker"></div>
     <h1 id="title"></h1>
     <p id="byline"></p>
+    <p id="about" hidden></p>
+    <!-- Drawn on this device from the page's own map (places.js) -->
+    <div id="world" hidden>
+      <a id="world-map" target="_blank" rel="noopener noreferrer" title="Open in Google Maps" aria-label="Open in Google Maps"><canvas aria-hidden="true"></canvas><span class="pin"></span></a>
+      <div><div id="place"></div><div id="world-time"></div></div>
+    </div>
+    <p id="camera" hidden></p>
     <nav id="links"></nav>
   </section>
 
   <!-- One column, top right: shown with the other controls -->
   <div id="chrome">
+    <button class="round" id="help" title="How to use Life on Shuffle (?)" aria-label="How to use Life on Shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a2.9 2.9 0 1 1 4.3 2.5c-.9.5-1.5 1.2-1.5 2.2v.6"/><circle cx="12" cy="17.6" r=".6"/></svg></button>
     <button class="round" id="gear" title="Settings" aria-label="Settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
     </button>
-    <button class="round" id="fullscreen" title="Full screen (F)" aria-label="Full screen" hidden>
+    <button class="round" id="mute" title="Mute sound" aria-label="Mute sound" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4Z"/><path class="sound-on" d="M15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/><path class="sound-off" d="m15 9 6 6m0-6-6 6"/></svg>
+    </button>
+    <button class="round" id="fullscreen" title="Full screen (F)" aria-label="Full screen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <button class="round" id="download" title="Download this photo" aria-label="Download this photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
     </button>
     <button class="round" id="favorite" title="Add to Favorites (L)" aria-label="Add to Favorites" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.8 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.4 0 5.7 3.3 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3Z"/></svg>
     </button>
-    <button class="round" id="dislike" title="Not for me: never show this photo again" aria-label="Not for me: never show this photo again">
+    <div id="dislike-menu" hidden>
+      <button type="button" class="pill-link" id="hide-photo">Hide this photo</button>
+      <button type="button" class="pill-link" id="hide-day">Hide this whole day</button>
+    </div>
+    <button class="round" id="dislike" title="Not for me" aria-label="Not for me" aria-expanded="false" aria-controls="dislike-menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 14V3h3v11h-3ZM17 14l-4.2 6.4c-.5.8-1.6 1-2.3.4-.5-.4-.7-1-.5-1.6L11 15H5.2a2 2 0 0 1-2-2.3l1.2-7.6A2.4 2.4 0 0 1 6.8 3H17"/></svg>
     </button>
   </div>
+  <div class="pill" id="hint" aria-hidden="true"></div>
   <div class="pill" id="note" role="status"></div>
 
   <!-- Nothing to show yet: signing in, looking for photos, or what went wrong -->
@@ -73,39 +105,138 @@
       <div class="panel-head">
         <h2 id="settings-title">Settings</h2>
         <button type="button" class="primary" id="done">Done</button>
+        <div class="tabs" role="tablist" aria-label="Settings">
+          <button type="button" role="tab" id="tab-photos" aria-controls="pane-photos">Photos</button>
+          <button type="button" role="tab" id="tab-sound" aria-controls="pane-sound">Zen<span class="wide"> &amp; Sound</span></button>
+          <button type="button" role="tab" id="tab-screen" aria-controls="pane-screen">Screen</button>
+          <button type="button" role="tab" id="tab-favorites" aria-controls="pane-favorites"><span class="wide">Favorites &amp; </span>Account</button>
+        </div>
       </div>
       <div class="panel-body">
-        <h3 id="mix-title">What to show</h3>
-        <div id="mixes" role="radiogroup" aria-labelledby="mix-title"></div>
+        <section id="pane-photos" role="tabpanel" aria-labelledby="tab-photos">
+          <h3 id="mix-title">What to show</h3>
+          <div id="mixes" role="radiogroup" aria-labelledby="mix-title"></div>
 
-        <!-- Any number of albums and folders, shuffled together -->
-        <section id="albums" aria-labelledby="albums-title">
-          <h3 id="albums-title" tabindex="-1">Your albums <small>tick as many as you like; they’re shuffled together</small></h3>
-          <div id="chosen" aria-live="polite"></div>
-          <input type="search" id="find" placeholder="Find an album or folder" aria-label="Find an album or folder" autocomplete="off">
-          <div id="album-list" class="rows"></div>
-          <h4 id="folders-title">Folders <small>subfolders are included</small></h4>
-          <nav id="crumbs" tabindex="-1" aria-label="Folder"></nav>
-          <div id="folder-list" class="rows"></div>
+          <!-- Any number of albums, folders and searches, shuffled together -->
+          <div id="albums" role="group" aria-labelledby="albums-title">
+            <h3 id="albums-title" tabindex="-1">Your albums <small>tick as many as you like; they’re shuffled together</small></h3>
+            <div id="chosen" aria-live="polite"></div>
+            <form id="search-form" class="line">
+              <input type="text" id="search-words" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Add a place, year or word: Paris, 2019" aria-label="Add photos by place, year, month or word">
+              <button type="submit" class="quiet">Add</button>
+            </form>
+            <p class="fine" id="search-note" role="status">Finds your own photos by town, state or country, year, month, season, folder, camera or description.</p>
+            <input type="search" id="find" placeholder="Find an album or folder" aria-label="Find an album or folder" autocomplete="off">
+            <div class="line"><h4>Albums</h4><span><button type="button" class="link-button" id="restore" hidden>Bring back removed</button> <button type="button" class="link-button" id="edit-list" aria-pressed="false">Edit list</button></span></div>
+            <div id="album-list" class="rows"></div>
+            <h4 id="folders-title">Folders <small>subfolders are included</small></h4>
+            <nav id="crumbs" tabindex="-1" aria-label="Folder"></nav>
+            <div id="folder-list" class="rows"></div>
+          </div>
+
+          <h3 id="seconds-title">Time on each photo</h3>
+          <div class="slider-row">
+            <input type="range" id="seconds" min="0" step="1" aria-labelledby="seconds-title">
+            <span id="seconds-label"></span>
+          </div>
+          <label class="line setting"><span>Transition <small>how one photo gives way to the next</small></span><select id="transition"></select></label>
+          <label class="line setting"><span>Filter</span><select id="filter"></select></label>
         </section>
 
-        <h3 id="seconds-title">Time on each photo</h3>
-        <div class="slider-row">
-          <input type="range" id="seconds" min="0" step="1" aria-labelledby="seconds-title">
-          <span id="seconds-label"></span>
+        <section id="pane-sound" role="tabpanel" aria-labelledby="tab-sound" hidden>
+          <h3>Zen mode</h3>
+          <label class="choice"><input type="checkbox" id="zen"><span>Zen mode<small>your chosen photos at a slower pace: at least 30 seconds each, a slow 4-second fade, a gentler drift and calming sound. Very dark or loud red photos are passed over.</small></span></label>
+          <h3>Sound <small>made in your browser as it plays</small></h3>
+          <label class="line setting"><span>Sound</span><select id="zen-sound"></select></label>
+          <label class="line setting"><span>Volume</span><input type="range" id="zen-volume" min="0" max="1" step="0.05"></label>
+          <label class="choice"><input type="checkbox" id="sound-always"><span>Play it outside Zen mode too</span></label>
+          <h3>Why Zen mode calms</h3>
+          <p class="fine">Slow tempos slow breathing and heart rate. The waves roll in about six times a minute, the pace of calm breathing, and the soft tones swell at the same pace. Water sounds do most for good feelings and birdsong most for stress. Most studies are small: it can help you wind down, but it isn’t a treatment. <a href="https://github.com/bearhenson/pale-blue/blob/main/docs/zen-mode-research.md" target="_blank" rel="noopener noreferrer">Read the research</a></p>
+        </section>
+
+        <section id="pane-screen" role="tabpanel" aria-labelledby="tab-screen" hidden>
+          <label class="line setting"><span>Keep the screen awake <small>a time counts from your last tap or mouse move</small></span><select id="awake"></select></label>
+          <label class="line setting"><span>Clock <small>bottom right</small></span><select id="clock-style"></select></label>
+          <label class="line setting"><span>Weather <small>above the clock; tap it for the forecast</small></span><select id="weather-style"></select></label>
+          <form class="line" id="weather-form">
+            <input type="text" id="weather-place" placeholder="Town, such as Portland, Maine" aria-label="Town for the weather" autocomplete="off" spellcheck="false">
+            <button type="submit" class="quiet">Show</button>
+            <select id="weather-unit" aria-label="Degrees"><option value="f">°F</option><option value="c">°C</option></select>
+          </form>
+          <p class="fine" id="weather-note" role="status"></p>
+          <div class="line setting"><label class="choice"><input type="checkbox" id="corner-fade"><span>Fade the clock and weather<small>they come back with each new photo</small></span></label>
+            <label>after <input type="number" id="corner-seconds" min="1" max="600" step="1" inputmode="numeric" aria-label="Seconds before the clock and weather fade"> seconds</label></div>
+          <label class="line setting"><span>Night mode <small>dims the photos and prefers darker ones</small></span><select id="night"></select></label>
+          <div class="line setting"><label class="choice"><input type="checkbox" id="sleep-on"><span>Sleep overnight<small>a black screen, and no photos loaded</small></span></label>
+            <span><input type="time" id="sleep-from" aria-label="Sleep from"> to <input type="time" id="sleep-to" aria-label="Wake at"></span></div>
+        </section>
+
+        <section id="pane-favorites" role="tabpanel" aria-labelledby="tab-favorites" hidden>
+          <h3>♥ Favorites <small id="favorites-count"></small></h3>
+          <div class="buttons"><button type="button" class="quiet" id="fav-export">Export ♥ Favorites</button> <button type="button" class="quiet" id="fav-import">Import ♥ Favorites…</button><input type="file" id="fav-file" accept=".json,application/json" hidden></div>
+          <p class="fine" id="fav-note" role="status">Moves them to another browser or device where you’re signed in to the same OneDrive. The file lists dates and places, not the photos themselves.</p>
+          <h3>Hidden with 👎</h3>
+          <div class="line"><span id="hidden-summary"></span> <button type="button" class="quiet" id="unhide">Show them again</button></div>
+          <h3>OneDrive</h3>
+          <div class="line"><span id="account"></span> <button type="button" class="quiet" id="sign-out">Sign out</button></div>
+          <p class="fine">Your photos come straight from OneDrive to this device. They’re only read, and nobody else can see them here. Places and maps are worked out on this device. Settings, ♥ Favorites and photo lists stay in this browser.</p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- How to: on the first visit, and from the ? button -->
+  <dialog id="guide" aria-labelledby="guide-title">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 id="guide-title">How to use Life on Shuffle</h2>
+        <button type="button" class="primary" id="guide-done">Done</button>
+        <div class="tabs" role="tablist" aria-label="How to use Life on Shuffle">
+          <button type="button" role="tab" id="tab-guide" aria-controls="pane-guide">Guide</button>
+          <button type="button" role="tab" id="tab-about" aria-controls="pane-about">About</button>
+          <button type="button" role="tab" id="tab-credits" aria-controls="pane-credits">Credits</button>
+          <button type="button" role="tab" id="tab-full" aria-controls="pane-full">Full Screen</button>
         </div>
-
-        <h3 id="clock-title">Clock</h3>
-        <select id="clock-style" aria-labelledby="clock-title">
-          <option value="off">Off</option><option value="time">Time</option><option value="timeAndDate">Time and date</option>
-        </select>
-
-        <h3>Hidden with 👎</h3>
-        <div class="line"><span id="hidden-summary"></span> <button type="button" class="quiet" id="unhide">Show them again</button></div>
-
-        <h3>OneDrive</h3>
-        <div class="line"><span id="account"></span> <button type="button" class="quiet" id="sign-out">Sign out</button></div>
-        <p class="fine">Your photos come straight from OneDrive to this device. They’re only read, and nobody else can see them here. Settings, ♥ Favorites and photo lists stay in this browser.</p>
+      </div>
+      <div class="panel-body prose">
+        <section id="pane-guide" role="tabpanel" aria-labelledby="tab-guide">
+          <p>Photos change on their own. The buttons stay hidden so the photo fills the screen: <span class="if-touch">tap</span><span class="if-mouse">move the mouse</span> to show them.</p>
+          <ul id="guide-icons">
+            <li data-icon="prev next"><b>Previous or next</b> photo</li>
+            <li data-icon="playpause"><b>Pause or play</b>. The ring fills until the next photo.</li>
+            <li data-icon="gear"><b>Settings</b>: albums and mixes, Zen mode, clock, weather and more</li>
+            <li data-icon="mute"><b>Mute</b> or unmute the sound</li>
+            <li data-icon="fullscreen"><b>Full screen</b>, or how to get it on this device</li>
+            <li data-icon="download"><b>Download</b> the original photo from OneDrive</li>
+            <li data-icon="favorite"><b>♥ Favorites</b>: keep a photo you love, and tick ♥ Favorites in Settings to play them</li>
+            <li data-icon="dislike"><b>Not for me</b>: never show this photo, or that whole day, again. Nothing changes in OneDrive.</li>
+            <li data-icon="close"><b>Close</b>: pauses and stops the sound. Shows when the page fills the screen.</li>
+          </ul>
+          <p>Under the caption, <b>More from this day</b> and <b>More from around here</b> play those photos next, then go back to the shuffle.</p>
+          <div class="if-touch"><h3>Gestures</h3><dl>
+            <dt>Swipe ⟷</dt><dd>Next or previous photo</dd><dt>Tap</dt><dd>Show or hide the buttons</dd><dt>Double-tap</dt><dd>Add to ♥ Favorites</dd><dt>Hold</dt><dd>Settings</dd><dt>Swipe up</dt><dd>Pause and stop the sound</dd></dl></div>
+          <div class="if-keys"><h3>Keyboard and mouse</h3><dl>
+            <dt>← →</dt><dd>Previous or next photo</dd><dt>Space</dt><dd>Pause or play</dd><dt>F</dt><dd>Full screen</dd><dt>L</dt><dd>♥ Favorites (or double-click the photo)</dd><dt>?</dt><dd>This guide</dd><dt>Esc</dt><dd>Close this, or leave full screen</dd></dl></div>
+        </section>
+        <section id="pane-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+          <p class="tagline">The moments you’ve captured, back every day.</p>
+          <p>Most photos are taken once and never seen again. Life on Shuffle brings your own back, a few at a time: a trip, a birthday, an ordinary Tuesday nine years ago.</p>
+          <p><b>Your photos stay yours.</b> They go straight from OneDrive to this device. The page can only read them, has no server of its own, and works out places and maps right here, so where you’ve been isn’t sent to anyone. Google Maps opens only if you tap the map.</p>
+        </section>
+        <section id="pane-credits" role="tabpanel" aria-labelledby="tab-credits" hidden>
+          <p>Created by Scott Henson with <a href="https://claude.com/product/claude-code" target="_blank" rel="noopener noreferrer">Claude Code</a> from Anthropic. The slideshow, its look and its sounds come from <a href="https://bearhenson.github.io/pale-blue-web/" target="_blank" rel="noopener noreferrer">Pale Blue</a>.</p>
+          <p>Photos: your own, from Microsoft OneDrive. Town names: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>, under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, trimmed to larger towns. Map: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> and the US Census Bureau. Time zones: tz-lookup, from OpenStreetMap contributors’ data. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>; forecasts open on AccuWeather.</p>
+        </section>
+        <section id="pane-full" role="tabpanel" aria-labelledby="tab-full" hidden>
+          <p id="full-message"></p>
+          <button type="button" class="primary" id="full-action" hidden></button>
+          <div data-device="apple" hidden><h3>Open it from your Home Screen</h3><ol>
+            <li>Open this page in <b>Safari</b> and tap <b>Share</b>. Look in the page menu if you don’t see it.</li>
+            <li>Choose <b>Add to Home Screen</b>, turn on <b>Open as Web App</b> if it’s shown, and tap <b>Add</b>.</li>
+            <li>Open <b>Life on Shuffle</b> from its new icon and sign in there once.</li></ol></div>
+          <div data-device="android" hidden><h3>Install it</h3><p>In Chrome, tap <b>⋮</b>, then <b>Add to Home screen</b> and <b>Install</b>. Then open it from its new icon.</p></div>
+          <div data-device="desktop" hidden><p>Or use your browser’s own command: <b>Control–Command–F</b> on a Mac, <b>F11</b> on Windows.</p></div>
+        </section>
       </div>
     </div>
   </dialog>

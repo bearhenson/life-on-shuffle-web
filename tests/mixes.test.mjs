@@ -33,7 +33,7 @@ test("each mix in Life on Shuffle takes an equal share", () => {
 
 test("a small album plays round without repeating the last photo, and hidden photos never show", () => {
   const lists = { a: photos("a", 4) };
-  const feed = new Feed({ listOf: (id) => lists[id], isHidden: (id) => id === "a0" });
+  const feed = new Feed({ listOf: (id) => lists[id], isHidden: (p) => p.id === "a0" });
   const choice = parts("albums", [album("a")], album("fav"));
   let last = null;
   for (let i = 0; i < 60; i++) {
@@ -46,7 +46,7 @@ test("a small album plays round without repeating the last photo, and hidden pho
 
 test("an album whose photos are all hidden is passed over", () => {
   const lists = { a: photos("a", 2), b: photos("b", 2) };
-  const feed = new Feed({ listOf: (id) => lists[id], isHidden: (id) => id.startsWith("a") });
+  const feed = new Feed({ listOf: (id) => lists[id], isHidden: (p) => p.id.startsWith("a") });
   assert.equal(feed.next(parts("albums", [album("a"), album("b")], album("fav"))).source.id, "b");
   assert.equal(feed.next(parts("albums", [album("a")], album("fav"))), null);
 });
