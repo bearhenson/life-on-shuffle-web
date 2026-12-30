@@ -11,11 +11,14 @@ Quiet and warm. The photo fills the screen and everything else steps back. The d
 ## Key flows and feedback
 - **First use:** one sentence and one button (Sign in with Microsoft), then Settings opens so the first choice is what to show, then Start.
 - **Choosing albums:** what's ticked shows at the top as chips with photo counts ("Shuffling 4 albums together"), each removable with a tap, wherever it sits in the lists. Search covers albums and the open folder.
+- **Learning it:** How to use Life on Shuffle opens once, after the first photos start, and from **?**. A short hint shows at the start.
+- **Following a memory:** More from this day and More from around here play next, say how many, and return to the shuffle by themselves.
+- **Settings** has four tabs: Photos, Zen & Sound, Screen, Favorites & Account.
 - **Waiting and trouble:** "Finding your photos…" the first time. If OneDrive can't be reached, the photo on screen stays and it tries again. An empty choice says so and opens Settings.
 - **Signed out by Microsoft:** it renews quietly if it can, or asks with one button. Choices are kept.
 
 ## Devices and adaptation
-iPad and iPhone in both orientations, in Safari and from the Home Screen; also computer browsers. The caption sits above the clock on upright screens and beside it on wide ones. On a phone on its side the buttons go in a row and ‹ ❚❚ › move right, clear of the caption. Everything keeps clear of the notch and home bar.
+iPad and iPhone in both orientations, in Safari and from the Home Screen; also computer browsers. The caption sits above the clock on upright screens and beside it on wide ones. On an upright phone the buttons go in a row along the top with ‹ ❚❚ › under them, and on its side ‹ ❚❚ › move right, both clear of the caption. Everything keeps clear of the notch and home bar.
 
 ## Accessibility and acceptance
 - Every gesture has a button. Buttons are at least 44 px.
@@ -26,4 +29,8 @@ iPad and iPhone in both orientations, in Safari and from the Home Screen; also c
 ## Review evidence and open issues
 30 December 2026, before the first release. Checked in Chromium emulating an iPad Pro 11 on its side and an iPhone 13, with a stand-in for Microsoft and drawn photos: signing in, ticking three albums and a nested folder, all four playing with no repeats, back, swipe, double-tap, pause, choices kept after a reload, quiet renewal and its fallback, starting offline and recovering, a mix, and signing out.
 
-Not checked yet: Microsoft's real sign-in and Scott's OneDrive, any real iPad or iPhone, keeping the screen awake in Safari, VoiceOver, larger text, and how big albums perform.
+30 December 2026, matching Pale Blue. Checked in Chromium at iPad Pro 11, iPhone 13 (upright and on its side) and 1280 × 800 computer sizes, with the same stand-ins: every Settings tab, searches, Edit list, place, map and local time, weather, more from this day, hiding a day, each transition, a filter with night mode, Zen mode and mute, moving Favorites, sleep and waking it, the guide, swiping with the next photo beside the finger, and the pointer over Settings. No page errors, and nothing contacted beyond Microsoft and Open-Meteo.
+
+Microsoft's real sign-in works with Scott's OneDrive (30 December 2026).
+
+Not checked yet: any real iPad or iPhone, keeping the screen awake in Safari, VoiceOver, larger text, how big albums perform, how the sounds seem on a real speaker, and whether browsers may read the colour of real OneDrive photos.
