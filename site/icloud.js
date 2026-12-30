@@ -113,13 +113,31 @@ export function photo(id, asset, master) {
   const p = { id: `${id}.${record.recordName}`, w: largest.w, h: largest.h };
   const taken = value(asset, "assetDate");
   if (Number.isFinite(taken)) p.t = taken / 1000;
+  Object.assign(p, place(value(asset, "locationEnc")));
   const about = text(value(asset, "captionEnc"));
   if (about) p.about = about.slice(0, 400);
   return p;
 }
 /** Apple calls these encrypted, but in an album open to anyone they're base64. */
+const bytes = (encoded) => Uint8Array.from(atob(encoded ?? ""), (c) => c.charCodeAt(0));
 function text(encoded) {
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(encoded ?? ""), (c) => c.charCodeAt(0))).trim(); } catch { return ""; }
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes(encoded)).trim(); } catch { return ""; }
+}
+/** { lat, lng } from Apple's binary property list, a small dictionary of
+ *  numbers, or {}. Its last 32 bytes say where everything is. */
+function place(encoded) {
+  try {
+    const b = bytes(encoded), view = new DataView(b.buffer), end = b.length - 32, found = {};
+    const int = (at, size) => b.subarray(at, at + size).reduce((n, x) => n * 256 + x, 0);
+    const where = (object) => int(int(end + 24, 8) + object * b[end + 6], b[end + 6]);
+    const size = b[end + 7], dictionary = where(int(end + 16, 8)), count = b[dictionary] & 15;
+    for (let i = 0; i < count; i++) {
+      const key = where(int(dictionary + 1 + i * size, size)), number = where(int(dictionary + 1 + (count + i) * size, size));
+      if (b[number] === 0x23) found[String.fromCharCode(...b.subarray(key + 1, key + 1 + (b[key] & 15)))] = view.getFloat64(number + 1);
+    }
+    const { lat, lon: lng } = found;
+    return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng) ? { lat, lng } : {};
+  } catch { return {}; }
 }
 
 /** A link to a copy at least `size` pixels on its longest side, or the

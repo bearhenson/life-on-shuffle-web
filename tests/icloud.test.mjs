@@ -11,9 +11,11 @@ const copy = (size, type, w, h) => ({ [`res${size}FileType`]: field(type), [`res
 const master = (recordName, fields) => ({ recordType: "CPLMaster", recordName, fields });
 const asset = (recordName, of, fields = {}) => ({ recordType: "CPLAsset", recordName, fields: { masterRef: field({ recordName: of }), assetDate: field(1.5e12), ...fields } });
 const sizes = { ...copy("Original", "public.heic", 4000, 3000), ...copy("JPEGFull", "public.jpeg", 4000, 3000), ...copy("JPEGMed", "public.jpeg", 2048, 1536), ...copy("JPEGThumb", "public.jpeg", 480, 360) };
+// A made-up place, 47.5, -122.25, written the way Apple writes one.
+const PLACE = "YnBsaXN0MDDYAQIDBAUGBwgJCgsMDQoOD1NhbHRWY291cnNlV2hvcnpBY2NTbGF0U2xvblVzcGVlZFl0aW1lc3RhbXBXdmVydEFjYyNAKQAAAAAAACO/8AAAAAAAACNAFAAAAAAAACNAR8AAAAAAACPAXpAAAAAAADNBwd4MQAAAACNACAAAAAAAAAgZHSQsMDQ6RExVXmdweYIAAAAAAAABAQAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAiw==";
 const PAGES = [
   // The first photo's other record is on the next page.
-  { records: [asset("a1", "m/1+=", { captionEnc: field(btoa("Lake day")) }), master("m2", sizes), asset("a2", "m2", copy("JPEGFull", "public.jpeg", 3000, 3000))], continuationMarker: "more" },
+  { records: [asset("a1", "m/1+=", { captionEnc: field(btoa("Lake day")), locationEnc: field(PLACE) }), master("m2", sizes), asset("a2", "m2", copy("JPEGFull", "public.jpeg", 3000, 3000))], continuationMarker: "more" },
   { records: [master("m/1+=", sizes), master("m3", { ...sizes, resOriginalFileType: field("com.apple.quicktime-movie") }), asset("a3", "m3"),
     master("m4", copy("JPEGFull", "public.jpeg", 640, 480)), asset("a4", "m4")] },
 ];
@@ -42,7 +44,7 @@ test("an album gives its photos, without videos or tiny pictures", async () => {
   assert.equal(passes, 2);
   assert.deepEqual(photos, [
     { id: `${ID}.a2`, w: 3000, h: 3000, t: 1.5e9 }, // edited: its own copy
-    { id: `${ID}.m/1+=`, w: 4000, h: 3000, t: 1.5e9, about: "Lake day" },
+    { id: `${ID}.m/1+=`, w: 4000, h: 3000, t: 1.5e9, lat: 47.5, lng: -122.25, about: "Lake day" },
   ]);
 });
 

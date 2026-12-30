@@ -569,8 +569,7 @@ function hideCurrent(wholeDay) {
 async function download() {
   if (!current) return;
   // A tab opened after waiting would be blocked, so on phones it opens first.
-  // An iCloud copy could open in place of the slideshow, so it gets a tab too.
-  const tab = touch || isICloud(current.photo.id) ? open("", "_blank") : null;
+  const tab = touch ? open("", "_blank") : null;
   note(`Getting it from ${cameFrom(current.photo)}…`);
   try {
     const url = await OneDrive.originalURL(current.photo.id);

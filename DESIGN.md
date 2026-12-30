@@ -34,6 +34,6 @@ iPad and iPhone in both orientations, in Safari and from the Home Screen; also c
 
 Microsoft's real sign-in works with Scott's OneDrive (30 December 2026).
 
-30 December 2026, iCloud shared albums. Checked in Chromium at iPad Pro 11 (on its side) and iPhone 13 sizes, with a stand-in for Apple and drawn photos: an old link, a wrong link, an album that isn't open, adding one, playing it, hiding a photo, reloading, and taking the album off. Apple's real server accepts requests from other websites, but no real album has been played yet.
+30 December 2026, iCloud shared albums. Checked in Chromium at iPad Pro 11 (on its side) and iPhone 13 sizes, with a stand-in for Apple and drawn photos: an old link, a wrong link, an album that isn't open, adding one, playing it, hiding a photo, reloading, and taking the album off. Then Scott's real test album played at both sizes: all 7 photos, with places on the 5 that have one, and the browser could read their colour for night mode.
 
-Not checked yet: a real iCloud shared album, any real iPad or iPhone, keeping the screen awake in Safari, VoiceOver, larger text, how big albums perform, how the sounds seem on a real speaker, and whether browsers may read the colour of real OneDrive photos.
+Not checked yet: a big iCloud shared album, any real iPad or iPhone, keeping the screen awake in Safari, VoiceOver, larger text, how big albums perform, how the sounds seem on a real speaker, and whether browsers may read the colour of real OneDrive photos.
