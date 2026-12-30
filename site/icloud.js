@@ -23,6 +23,8 @@ export function albumID(link) {
   const code = link.trim().match(/^(?:https:\/\/)?(?:photos|www)\.icloud\.com\/(?:shared\/album\/|photos\/?#\/sc,)([\w-]{10,60})\/?(?:[?#].*)?$/i)?.[1];
   return code ? PREFIX + code : null;
 }
+/** The address of the album a photo is in. */
+export const albumURL = (photoID) => `https://photos.icloud.com/shared/album/${photoID.split(".")[1]}`;
 export const isOldLink = (link) => /icloud\.com\/(sharedalbum|photostream)\b/i.test(link);
 
 async function post(url, body) {

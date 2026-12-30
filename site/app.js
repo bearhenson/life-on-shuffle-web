@@ -8,16 +8,16 @@
 //   sound.js     Zen mode's sound     weather.js   the weather in the corner
 
 import * as OneDrive from "./onedrive.js";
-import { albumID, albumTitle, isICloud, isOldLink } from "./icloud.js";
+import { albumID, albumTitle, albumURL, isICloud, isOldLink } from "./icloud.js";
 import * as Sound from "./sound.js";
-import { CAMERA_ROLL, Feed, hasWords, kilometres, MIXES, mixTitle, parts, plain } from "./mixes.js";
+import { CAMERA_ROLL, Feed, hasWords, kilometres, MIXES, mixTitle, parts, plain, withoutTwins } from "./mixes.js";
 import { drawMap, loadPlaces, placeOf, timeThere } from "./places.js";
 import { findTown, forecastURL, usesFahrenheit, weatherAt, weatherText } from "./weather.js";
 
 const $ = (id) => document.getElementById(id);
 const stage = $("stage");
 const STORE = "life-on-shuffle-web";
-const CREDIT_SECONDS = 8, LINGER_SECONDS = 2.5, NEARBY_KM = 25, HISTORY = 50, FAVORITES_KEEP = 1000;
+const CREDIT_SECONDS = 8, NEARBY_KM = 25, HISTORY = 50, FAVORITES_KEEP = 1000, DETOUR_MOST = 200;
 const FAVORITES = { id: "favorites", title: "♥ Favorites" };
 const PICTURES = { id: "special:photos", title: "Pictures" };
 const STEPS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600, 900, 1800];
@@ -61,6 +61,8 @@ const isHidden = (photo) => hidden.has(photo.id) || (hiddenDays.size > 0 && hidd
 
 /** Where a photo lives, by name: Apple and Microsoft license their logos. */
 const cameFrom = (photo) => (isICloud(photo.id) ? "Apple Photos" : "OneDrive");
+/** The photo in OneDrive, or its shared album: Apple gives no link to one photo. */
+const original = (photo) => (isICloud(photo.id) ? albumURL(photo.id) : photo.web);
 
 const isSearch = (id) => id.startsWith("search:");
 const searchSource = (words) => ({ id: `search:${words}`, title: `🔍 ${words}` });
@@ -105,7 +107,9 @@ let sleeping = false;
 let busy = false, again = false, paused = false, hungry = false, timer = null;
 
 function loadLists() {
-  for (const id of sources()) OneDrive.loadList(id, listChanged).catch(() => {});
+  // The Camera Roll and shared albums are read even when they aren't playing, for "More from…".
+  const ids = new Set([...sources(), CAMERA_ROLL.id, ...settings.shared.map((s) => s.id)]);
+  for (const id of ids) OneDrive.loadList(id, listChanged).catch(() => {});
 }
 function listChanged() {
   if (hungry) advance(); // was waiting for the first photo
@@ -477,12 +481,13 @@ function showCaption() {
   setLine("camera", photo.camera);
   showPlace();
   const links = [];
-  if (photo.web) links.push(link("Open in OneDrive ↗", photo.web));
+  if (original(photo)) links.push(link(isICloud(photo.id) ? "Open album in iCloud ↗" : "Open in OneDrive ↗", original(photo)));
   const all = OneDrive.knownPhotos().filter((p) => !isHidden(p));
-  const more = (text, title, photos) => {
-    if (photos.length < 2) return;
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "pill-link", textContent: `${text} (${(photos.length - 1).toLocaleString()})` });
-    button.onclick = () => takeDetour(title, photos.filter((p) => p.id !== photo.id));
+  const more = (text, title, near) => {
+    const photos = withoutTwins([photo, ...near.filter((p) => p.id !== photo.id)]).slice(1);
+    if (!photos.length) return;
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "pill-link", textContent: `${text} (${Math.min(photos.length, DETOUR_MOST)})` });
+    button.onclick = () => takeDetour(title, photos);
     links.push(button);
   };
   if (photo.t != null) more("More from this day", "From one day", all.filter((p) => dayOf(p) === dayOf(photo)));
@@ -498,7 +503,7 @@ function showCaption() {
 function takeDetour(title, photos) {
   const day = new Set(photos.map(dayOf)).size === 1;
   const order = new Map(photos.map((p) => [p.id, day ? p.t : Math.random()]));
-  detour = { title, photos: photos.sort((a, b) => order.get(a.id) - order.get(b.id)).slice(0, 200) };
+  detour = { title, photos: photos.sort((a, b) => order.get(a.id) - order.get(b.id)).slice(0, DETOUR_MOST) };
   upcoming = null;
   forward = [];
   note(`Next: ${detour.photos.length === 1 ? "1 photo" : `${detour.photos.length} photos`} ${day ? "from this day" : "from around here"}, then back to the shuffle.`);
@@ -633,7 +638,7 @@ function showControls() {
   if (dialogOpen()) return;
   if (Date.now() - lastUsed > 30e3) { lastUsed = Date.now(); keepAwake(); } // the time awake starts again
   document.body.classList.add("controls");
-  document.body.classList.remove("idle", "nav-off");
+  document.body.classList.remove("idle");
   clearTimeout(controlsTimer);
   controlsTimer = setTimeout(hideControls, CONTROLS_SECONDS * 1000);
 }
@@ -646,16 +651,16 @@ function hideControls() {
   document.body.classList.add("idle");
   toggleDislikeMenu(false);
 }
-/** A tap or click on the photo: ‹ ❚❚ › go at once, so the caption's links are
- *  free, and the rest follows a moment later. */
+/** A tap or click on the photo shows the controls. Once they're showing, it
+ *  opens the original; they fade by themselves. */
 function photoTap() {
   const b = document.body.classList;
   if (!$("dislike-menu").hidden) return toggleDislikeMenu(false);
-  if (!b.contains("controls") || b.contains("nav-off") || sleeping) return showControls();
-  b.add("nav-off");
-  b.remove("credit-on", "hint");
-  clearTimeout(controlsTimer);
-  controlsTimer = setTimeout(hideControls, LINGER_SECONDS * 1000);
+  const url = b.contains("controls") && !sleeping && current && original(current.photo);
+  showControls();
+  if (!url) return;
+  const tab = open(url, "_blank");
+  if (tab) tab.opener = null; else note("Your browser stopped the new tab. Use the button under the caption.");
 }
 function flashHint() {
   $("hint").textContent = touch ? "Swipe for photos · tap for buttons · double-tap for ♥" : "F for full screen · ← → · Space pauses · double-click for ♥";
@@ -927,12 +932,7 @@ stage.addEventListener("click", (e) => {
 });
 stage.addEventListener("dblclick", (e) => { if (!fromTouch()) favoriteAt(e.clientX, e.clientY); });
 addEventListener("mousemove", (e) => {
-  if (fromTouch() || !(e.movementX || e.movementY)) return;
-  // After a click on the photo, ‹ ❚❚ › stay away while the mouse goes to the caption.
-  if (document.body.classList.contains("nav-off") && document.body.classList.contains("controls")) {
-    clearTimeout(controlsTimer);
-    controlsTimer = setTimeout(hideControls, LINGER_SECONDS * 1000);
-  } else showControls();
+  if (!fromTouch() && (e.movementX || e.movementY)) showControls();
 });
 document.addEventListener("focusin", showControls);
 addEventListener("keydown", (e) => {

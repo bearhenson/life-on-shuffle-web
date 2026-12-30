@@ -6,6 +6,8 @@
 // 1970), lat, lng, name, web, in (its subfolder), about, camera }. A source is a list of photos: an album, a
 // folder, the Camera Roll or ♥ Favorites.
 
+import { isICloud } from "./icloud.js";
+
 export const CAMERA_ROLL = { id: "special:cameraroll", title: "Camera Roll" };
 
 export const MIXES = [
@@ -161,4 +163,28 @@ export class Feed {
     left.sort((a, b) => order.get(a.id) - order.get(b.id));
     return any(left.slice(0, Math.ceil(left.length / 2)));
   }
+}
+
+/** The list without a second copy of a photo that's in both OneDrive and Apple
+ *  Photos; the first is kept. As on the Mac (Twin in Mix.swift), times may
+ *  differ by a time zone, since cameras often leave it out. Shapes are
+ *  compared, not sizes: an album may hold only a smaller copy. */
+export function withoutTwins(photos) {
+  const kept = new Map(); // the second within the quarter hour -> photos
+  const second = (p) => ((Math.round(p.t) % 900) + 900) % 900;
+  const shape = (p) => Math.max(p.w, p.h) / Math.min(p.w, p.h);
+  const twins = (a, b) => {
+    const gap = Math.abs(a.t - b.t), off = gap % 900;
+    if (isICloud(a.id) === isICloud(b.id) || gap > 14 * 3600 + 1 || Math.min(off, 900 - off) > 1) return false;
+    if (Math.abs(shape(a) - shape(b)) > 0.02) return false;
+    return a.lat != null && b.lat != null ? kilometres(a.lat, a.lng, b.lat, b.lng) < 1 : gap < 1.5;
+  };
+  return photos.filter((p) => {
+    if (p.t == null) return true;
+    const k = second(p);
+    if ([k - 1, k, k + 1].some((n) => kept.get((n + 900) % 900)?.some((o) => twins(p, o)))) return false;
+    if (!kept.has(k)) kept.set(k, []);
+    kept.get(k).push(p);
+    return true;
+  });
 }
