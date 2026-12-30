@@ -11,6 +11,8 @@
 // read once a day and kept in this browser (IndexedDB). Images are
 // screen-sized copies OneDrive makes, and are never stored by this page.
 
+import * as ICloud from "./icloud.js"; // shared albums, kept in the same lists
+
 const AUTHORITY = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const SCOPES = "Files.Read offline_access openid profile";
@@ -243,6 +245,16 @@ async function build(id, list, changed, stopped) {
   const found = [], ids = new Set();
   const replacing = list.photos.length > 0;
   if (!replacing) list.photos = found;
+  if (ICloud.isICloud(id)) {
+    pending = [];
+    const add = (photos) => {
+      for (const p of photos) if (!ids.has(p.id)) { ids.add(p.id); found.push(p); }
+      if (!replacing) changed();
+    };
+    // An album that's gone or no longer shared is empty, like a folder that's gone.
+    try { await ICloud.readAlbum(id, add, stopped); } catch (e) { if (!(e instanceof Missing)) list.error = e; }
+    if (stopped()) return;
+  }
   while (pending.length && requests < MAX_REQUESTS && found.length < MAX_PHOTOS && !list.error) {
     const batch = [];
     while (batch.length < 3 && pending.length) batch.push(pending.splice(Math.floor(Math.random() * pending.length), 1)[0]);
@@ -324,6 +336,7 @@ function camera({ cameraMake: make = "", cameraModel: model = "", fNumber: f, ex
 /** A link to a screen-sized copy (`size` pixels on its longest side), or to
  *  the original when OneDrive has no copy. Links work for about an hour. */
 export async function imageURL(id, size) {
+  if (ICloud.isICloud(id)) return ICloud.imageURL(id, size);
   const name = `c${size}x${size}`;
   try {
     const set = await get(`/me/drive/items/${encodeURIComponent(id)}/thumbnails?select=${name}`);
@@ -334,9 +347,11 @@ export async function imageURL(id, size) {
 }
 /** A link to OneDrive's small copy, for judging its colour. */
 export async function smallURL(id) {
+  if (ICloud.isICloud(id)) return ICloud.imageURL(id, 1);
   return (await get(`/me/drive/items/${encodeURIComponent(id)}/thumbnails/0/small`)).url ?? "";
 }
 export async function originalURL(id) {
+  if (ICloud.isICloud(id)) return ICloud.imageURL(id, Infinity);
   const url = (await get(`/me/drive/items/${encodeURIComponent(id)}?select=id,@microsoft.graph.downloadUrl`))["@microsoft.graph.downloadUrl"];
   if (!url?.startsWith("https://")) throw new Missing();
   return url;

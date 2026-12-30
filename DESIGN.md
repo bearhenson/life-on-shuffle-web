@@ -11,6 +11,7 @@ Quiet and warm. The photo fills the screen and everything else steps back. The d
 ## Key flows and feedback
 - **First use:** one sentence and one button (Sign in with Microsoft), then Settings opens so the first choice is what to show, then Start.
 - **Choosing albums:** what's ticked shows at the top as chips with photo counts ("Shuffling 4 albums together"), each removable with a tap, wherever it sits in the lists. Search covers albums and the open folder.
+- **iCloud shared albums:** paste a link under Your albums. It's ticked at once, and a sentence says what's wrong with a link that can't play and how to fix it.
 - **Learning it:** How to use Life on Shuffle opens once, after the first photos start, and from **?**. A short hint shows at the start.
 - **Following a memory:** More from this day and More from around here play next, say how many, and return to the shuffle by themselves.
 - **Settings** has four tabs: Photos, Zen & Sound, Screen, Favorites & Account.
@@ -33,4 +34,6 @@ iPad and iPhone in both orientations, in Safari and from the Home Screen; also c
 
 Microsoft's real sign-in works with Scott's OneDrive (30 December 2026).
 
-Not checked yet: any real iPad or iPhone, keeping the screen awake in Safari, VoiceOver, larger text, how big albums perform, how the sounds seem on a real speaker, and whether browsers may read the colour of real OneDrive photos.
+30 December 2026, iCloud shared albums. Checked in Chromium at iPad Pro 11 (on its side) and iPhone 13 sizes, with a stand-in for Apple and drawn photos: an old link, a wrong link, an album that isn't open, adding one, playing it, hiding a photo, reloading, and taking the album off. Apple's real server accepts requests from other websites, but no real album has been played yet.
+
+Not checked yet: a real iCloud shared album, any real iPad or iPhone, keeping the screen awake in Safari, VoiceOver, larger text, how big albums perform, how the sounds seem on a real speaker, and whether browsers may read the colour of real OneDrive photos.

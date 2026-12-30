@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Only this page's own code runs, and it can talk only to Microsoft's
-       sign-in and OneDrive (Microsoft Graph), and to Open-Meteo for the
-       weather in the town typed in Settings. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+       sign-in and OneDrive (Microsoft Graph), to iCloud for shared albums
+       added by their link, and to Open-Meteo for the weather in the town
+       typed in Settings. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com https://*.icloud.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Life on Shuffle</title>
@@ -126,6 +127,11 @@
               <button type="submit" class="quiet">Add</button>
             </form>
             <p class="fine" id="search-note" role="status">Finds your own photos by town, state or country, year, month, season, folder, camera or description.</p>
+            <form id="icloud-form" class="line">
+              <input type="text" id="icloud-link" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="done" placeholder="iCloud shared album link" aria-label="Add an iCloud shared album by its link">
+              <button type="submit" class="quiet">Add</button>
+            </form>
+            <p class="fine" id="icloud-note" role="status">Plays Apple Photos albums made or upgraded in iOS 27 or macOS 27 and shared with “Anyone with the link”. Anyone who has that link can see the album.</p>
             <input type="search" id="find" placeholder="Find an album or folder" aria-label="Find an album or folder" autocomplete="off">
             <div class="line"><h4>Albums</h4><span><button type="button" class="link-button" id="restore" hidden>Bring back removed</button> <button type="button" class="link-button" id="edit-list" aria-pressed="false">Edit list</button></span></div>
             <div id="album-list" class="rows"></div>
@@ -174,12 +180,12 @@
         <section id="pane-favorites" role="tabpanel" aria-labelledby="tab-favorites" hidden>
           <h3>♥ Favorites <small id="favorites-count"></small></h3>
           <div class="buttons"><button type="button" class="quiet" id="fav-export">Export ♥ Favorites</button> <button type="button" class="quiet" id="fav-import">Import ♥ Favorites…</button><input type="file" id="fav-file" accept=".json,application/json" hidden></div>
-          <p class="fine" id="fav-note" role="status">Moves them to another browser or device where you’re signed in to the same OneDrive. The file lists dates and places, not the photos themselves.</p>
+          <p class="fine" id="fav-note" role="status">Moves them to another browser or device where you’re signed in to the same OneDrive. The file lists dates and places, not the photos themselves. For photos from an iCloud shared album it includes the album’s link, so share it with care.</p>
           <h3>Hidden with 👎</h3>
           <div class="line"><span id="hidden-summary"></span> <button type="button" class="quiet" id="unhide">Show them again</button></div>
           <h3>OneDrive</h3>
           <div class="line"><span id="account"></span> <button type="button" class="quiet" id="sign-out">Sign out</button></div>
-          <p class="fine">Your photos come straight from OneDrive to this device. They’re only read, and nobody else can see them here. Places and maps are worked out on this device. Settings, ♥ Favorites and photo lists stay in this browser.</p>
+          <p class="fine">Your photos come straight from OneDrive and iCloud to this device. They’re only read, and nobody else can see them here. Places and maps are worked out on this device. Settings, ♥ Favorites and photo lists stay in this browser.</p>
         </section>
       </div>
     </div>
@@ -207,9 +213,9 @@
             <li data-icon="gear"><b>Settings</b>: albums and mixes, Zen mode, clock, weather and more</li>
             <li data-icon="mute"><b>Mute</b> or unmute the sound</li>
             <li data-icon="fullscreen"><b>Full screen</b>, or how to get it on this device</li>
-            <li data-icon="download"><b>Download</b> the original photo from OneDrive</li>
+            <li data-icon="download"><b>Download</b> the original photo from OneDrive, or the largest copy in a shared album</li>
             <li data-icon="favorite"><b>♥ Favorites</b>: keep a photo you love, and tick ♥ Favorites in Settings to play them</li>
-            <li data-icon="dislike"><b>Not for me</b>: never show this photo, or that whole day, again. Nothing changes in OneDrive.</li>
+            <li data-icon="dislike"><b>Not for me</b>: never show this photo, or that whole day, again. Nothing changes in OneDrive or Apple Photos.</li>
             <li data-icon="close"><b>Close</b>: pauses and stops the sound. Shows when the page fills the screen.</li>
           </ul>
           <p>Under the caption, <b>More from this day</b> and <b>More from around here</b> play those photos next, then go back to the shuffle.</p>
@@ -221,11 +227,11 @@
         <section id="pane-about" role="tabpanel" aria-labelledby="tab-about" hidden>
           <p class="tagline">The moments you’ve captured, back every day.</p>
           <p>Most photos are taken once and never seen again. Life on Shuffle brings your own back, a few at a time: a trip, a birthday, an ordinary Tuesday nine years ago.</p>
-          <p><b>Your photos stay yours.</b> They go straight from OneDrive to this device. The page can only read them, has no server of its own, and works out places and maps right here, so where you’ve been isn’t sent to anyone. Google Maps opens only if you tap the map.</p>
+          <p><b>Your photos stay yours.</b> They go straight from OneDrive, or from iCloud albums you’ve shared by link, to this device. The page can only read them, has no server of its own, and works out places and maps right here, so where you’ve been isn’t sent to anyone. Google Maps opens only if you tap the map.</p>
         </section>
         <section id="pane-credits" role="tabpanel" aria-labelledby="tab-credits" hidden>
           <p>Created by Scott Henson with <a href="https://claude.com/product/claude-code" target="_blank" rel="noopener noreferrer">Claude Code</a> from Anthropic. The slideshow, its look and its sounds come from <a href="https://bearhenson.github.io/pale-blue-web/" target="_blank" rel="noopener noreferrer">Pale Blue</a>.</p>
-          <p>Photos: your own, from Microsoft OneDrive. Town names: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>, under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, trimmed to larger towns. Map: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> and the US Census Bureau. Time zones: tz-lookup, from OpenStreetMap contributors’ data. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>; forecasts open on AccuWeather.</p>
+          <p>Photos: your own, from Microsoft OneDrive and iCloud shared albums. Town names: <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>, under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, trimmed to larger towns. Map: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> and the US Census Bureau. Time zones: tz-lookup, from OpenStreetMap contributors’ data. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>; forecasts open on AccuWeather.</p>
         </section>
         <section id="pane-full" role="tabpanel" aria-labelledby="tab-full" hidden>
           <p id="full-message"></p>

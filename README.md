@@ -6,7 +6,8 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 
 ### What to show
 - **Albums I choose:** tick **as many OneDrive albums and folders as you like**, and they're shuffled together. Find one by name, or open folders to look inside. A folder brings its subfolders.
-- **iCloud albums**, once the Mac app can copy them to OneDrive (being built there): each one shows in the list by itself. Apple gives web pages no way to read iCloud Photos directly.
+- **iCloud shared albums:** paste an album's link and it joins the shuffle, straight from Apple Photos. In Photos on iOS 27 or macOS 27, share an album with **Anyone with the link** and copy its link. Anyone who has that link can see the album. Older shared albums need upgrading in Photos first. Apple doesn't document this, so it's a trial and could stop working.
+- **Other iCloud albums**, once the Mac app can copy them to OneDrive (being built there): each one shows in the list by itself. Apple gives web pages no way to read albums that aren't shared.
 - **Fair shares:** a big album comes up more often than a small one, by the square root of its size, so it doesn't drown the rest. No photo repeats until the rest of its album has had a turn.
 - **Your own searches:** type a place, year, month, season, folder or word ("Paris", "summer 2019") and your matching photos join the shuffle. Everything is matched on your device.
 - **Tidy the list:** Edit list takes off the albums you never play.
@@ -15,13 +16,13 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 
 ### The slideshow
 - Photos fill the screen with a slow drift. Choose the **transition** (cross-fade, Fade to Black, Slide, Push or Zoom) and a **filter** (Original, Ansel Adams, Sepia, Moody, Faded Film or Vintage). Upright photos on a wide screen show whole, on a soft, blurred copy of themselves; wide photos on an upright screen pan slowly across.
-- **The caption** says which album or mix and folder, the date taken and how long ago, and the description if the photo has one. Photos with a location show the **nearest town, a small map and the time there now**. Tap to see the camera, open the photo **in OneDrive**, or tap the map for Google Maps.
+- **The caption** says which album or mix and folder, the date taken, whether it's from **Apple Photos or OneDrive** and how long ago, and the description if the photo has one. Photos with a location show the **nearest town, a small map and the time there now**. Tap to see the camera, open the photo **in OneDrive**, or tap the map for Google Maps.
 - **More from this day** and **More from around here** (within 25 km) play those photos next, then go back to the shuffle.
 - **Zen mode:** at least 30 seconds a photo, a slow 4-second fade, a gentler drift, and calming **sound** made in the browser (ocean, rain, birds, soft tones or lo-fi beats). It passes over very dark and loud red photos when the browser can tell. The sound can play outside Zen mode too.
 - **Night mode** dims the photos and prefers darker ones, and **Sleep overnight** shows a black screen between the hours you choose.
 - **Swipe** for the next or previous photo, **tap** for the buttons, **double-tap** to add to ♥ Favorites, **press and hold** for Settings, **swipe up** to rest (pause, sound off). With a keyboard: ← →, Space, L, F and ?.
-- **♥ Favorites**, which you can play like an album and move to another browser with a file, and **👎 Not for me** (never show this photo, or that whole day, again). Nothing changes in OneDrive.
-- **Download** the original photo from OneDrive.
+- **♥ Favorites**, which you can play like an album and move to another browser with a file, and **👎 Not for me** (never show this photo, or that whole day, again). Nothing changes in OneDrive or Apple Photos.
+- **Download** the original photo from OneDrive, or the largest copy in a shared album.
 - **Time on each photo** from 10 seconds to 30 minutes, and an optional **clock** and **weather** for a town you type, which can fade after a few seconds.
 - **How to use Life on Shuffle** opens the first time and from **?**, with a guide to every button and to opening it full screen on your device.
 - The screen stays on while photos play, or for a time you choose. On an iPhone or iPad this starts with your first tap.
@@ -31,7 +32,7 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 - The Mac app's Family Favorites in Notion link here (`photo.html`) for iCloud photos, and the page has the Mac show the photo in Photos. The photo's ID stays in the browser. It works only on the Mac where Life on Shuffle is installed.
 
 ### Private
-- Photos go straight from OneDrive to your device. There's no server in between. Places, maps, local times and searches are worked out on your device, so **where a photo was taken isn't sent anywhere** unless you tap its map, which opens Google Maps.
+- Photos go straight from OneDrive, or from iCloud for shared albums, to your device. There's no server in between. Places, maps, local times and searches are worked out on your device, so **where a photo was taken isn't sent anywhere** unless you tap its map, which opens Google Maps.
 - The weather sends only the town you type, to Open-Meteo. Tapping it opens the forecast on AccuWeather.
 - It only reads. Photo lists, settings, ♥ and 👎 stay in that browser, and **Sign out** clears them, except how the slideshow looks and sounds.
 - Microsoft ends a web page's sign-in after a day. The page renews it by itself when it can; now and then you may need to tap **Sign in** again.

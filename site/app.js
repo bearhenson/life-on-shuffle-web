@@ -2,11 +2,13 @@
 // with as many albums and folders as you like shuffled together. The
 // slideshow comes from Pale Blue · Web and the mixes from the Mac app.
 //   onedrive.js  signing in, albums, folders, photo lists and images
+//   icloud.js    Apple Photos, from iCloud shared albums added by their link
 //   mixes.js     what plays: mixes, fair shares, and dealing the photos
 //   places.js    town names, the small map and local times, worked out here
 //   sound.js     Zen mode's sound     weather.js   the weather in the corner
 
 import * as OneDrive from "./onedrive.js";
+import { albumID, albumTitle, isICloud, isOldLink } from "./icloud.js";
 import * as Sound from "./sound.js";
 import { CAMERA_ROLL, Feed, hasWords, kilometres, MIXES, mixTitle, parts, plain } from "./mixes.js";
 import { drawMap, loadPlaces, placeOf, timeThere } from "./places.js";
@@ -40,9 +42,10 @@ const load = (key, otherwise) => { try { return JSON.parse(localStorage.getItem(
 const save = (key, value) => { try { localStorage.setItem(`${STORE}-${key}`, JSON.stringify(value)); } catch { /* storage full */ } };
 
 // albums: the ones ticked, [{ id, title }]; mix: one of MIXES; searches: words
-// added in Settings; removed: ids taken off the list of albums.
+// added in Settings; shared: iCloud albums added by link, [{ id, title }];
+// removed: ids taken off the list of albums.
 const settings = {
-  mix: "shuffle", albums: [], searches: [], removed: [], seconds: 15, transition: "crossFade", filter: "original",
+  mix: "shuffle", albums: [], searches: [], shared: [], removed: [], seconds: 15, transition: "crossFade", filter: "original",
   zen: false, zenSound: "ocean", zenVolume: 0.5, soundAlways: false, muted: false,
   awake: 0, clock: "off", weather: "off", town: null, fahrenheit: usesFahrenheit(), cornerFade: false, cornerSeconds: 10,
   night: "off", sleep: false, sleepFrom: "22:00", sleepTo: "07:00", ...load("settings", {}),
@@ -53,6 +56,9 @@ let hidden = new Set(load("hidden", [])); // ids
 let hiddenDays = new Set(load("hidden-days", []));
 const dayOf = (photo) => (photo.t == null ? "" : new Date(photo.t * 1000).toDateString());
 const isHidden = (photo) => hidden.has(photo.id) || (hiddenDays.size > 0 && hiddenDays.has(dayOf(photo)));
+
+/** Where a photo lives, by name: Apple and Microsoft license their logos. */
+const cameFrom = (photo) => (isICloud(photo.id) ? "Apple Photos" : "OneDrive");
 
 const isSearch = (id) => id.startsWith("search:");
 const searchSource = (words) => ({ id: `search:${words}`, title: `🔍 ${words}` });
@@ -242,7 +248,7 @@ async function goBack(opts = {}) {
   } catch (e) {
     clearPeek();
     $("prev").disabled = !history.length;
-    if (e instanceof OneDrive.Missing) { current.el.style.transform = ""; note("That photo isn’t in OneDrive any more."); }
+    if (e instanceof OneDrive.Missing) { current.el.style.transform = ""; note("That photo isn’t there any more."); }
     else { history.push(item); trouble(e); }
   } finally { busy = false; }
 }
@@ -261,7 +267,7 @@ function nothingToShow() {
   } else if (settings.mix === "albums" && !settings.albums.length) {
     status("Choose your albums", "Tick as many as you like, and they’ll be shuffled together.", "Choose albums", openSettings);
   } else {
-    status("No photos here", `Nothing in OneDrive fits “${mixTitle(settings.mix)}” yet. Try another choice.`, "Open Settings", openSettings);
+    status("No photos here", `None of your photos fit “${mixTitle(settings.mix)}” yet. Try another choice.`, "Open Settings", openSettings);
   }
 }
 
@@ -271,9 +277,9 @@ function trouble(e) {
   clearPeek();
   if (e instanceof OneDrive.SignedOut) return renewSignIn();
   OneDrive.forgetFailures();
-  if (current) { note("Can’t reach OneDrive. Trying again soon."); return schedule(60); }
+  if (current) { note("Can’t reach your photos. Trying again soon."); return schedule(60); }
   hungry = true;
-  status("Can’t reach OneDrive", "Check your connection. It keeps trying, too.", "Try again", () => advance());
+  status("Can’t reach your photos", "Check your connection. It keeps trying, too.", "Try again", () => advance());
   schedule(60);
 }
 
@@ -440,14 +446,14 @@ function ago(date) {
     : days < 365 ? words.format(-Math.max(1, Math.floor(days / 30.44)), "month") : words.format(-Math.floor(days / 365.25) || -1, "year");
   return text && text[0].toUpperCase() + text.slice(1);
 }
-/** [the album or mix, the date taken, how long ago] */
+/** [the album or mix, the date taken, where it’s from and how long ago] */
 function caption({ photo, source, mix }) {
   const date = photo.t != null && new Date(photo.t * 1000);
   const from = mix ? (mix === "best" ? source.title : mixTitle(mix)) : source.title;
   return [
     photo.in && photo.in !== from ? `${from} · ${photo.in}` : from,
     date ? date.toLocaleDateString(undefined, { dateStyle: "full" }) : (photo.name ?? "A photo").replace(/\.\w+$/, ""),
-    date ? ago(date) : "",
+    [cameFrom(photo), date && ago(date)].filter(Boolean).join(" · "),
   ];
 }
 
@@ -546,24 +552,26 @@ function toggleDislikeMenu(open = $("dislike-menu").hidden) {
 function hideCurrent(wholeDay) {
   toggleDislikeMenu(false);
   if (!current || busy) return;
-  if (wholeDay) hiddenDays.add(dayOf(current.photo)); else hidden.add(current.photo.id);
+  const { photo } = current;
+  if (wholeDay) hiddenDays.add(dayOf(photo)); else hidden.add(photo.id);
   save("hidden", [...hidden]);
   save("hidden-days", [...hiddenDays]);
   favorites = favorites.filter((p) => !isHidden(p));
   save("favorites", favorites);
   history = history.filter((h) => !isHidden(h.photo));
   forward = forward.filter((h) => !isHidden(h.photo));
-  note(`You won’t see ${wholeDay ? "that day" : "that photo"} again. Nothing changed in OneDrive.`);
+  note(`You won’t see ${wholeDay ? "that day" : "that photo"} again. Nothing changed in ${cameFrom(photo)}.`);
   advance();
 }
 
-// --- Download: the original, from OneDrive ----------------------------------
+// --- Download: the original from OneDrive, or iCloud's largest copy ----------
 
 async function download() {
   if (!current) return;
   // A tab opened after waiting would be blocked, so on phones it opens first.
-  const tab = touch ? open("", "_blank") : null;
-  note("Getting the original from OneDrive…");
+  // An iCloud copy could open in place of the slideshow, so it gets a tab too.
+  const tab = touch || isICloud(current.photo.id) ? open("", "_blank") : null;
+  note(`Getting it from ${cameFrom(current.photo)}…`);
   try {
     const url = await OneDrive.originalURL(current.photo.id);
     if (tab) { tab.opener = null; tab.location.replace(url); } else location.assign(url);
@@ -591,7 +599,7 @@ async function importFavorites(file) {
   if (!Array.isArray(list)) return favoriteNote("That isn’t a Life on Shuffle Favorites file.");
   const have = new Set(favorites.map((p) => p.id)), added = [];
   for (const p of list) {
-    if (typeof p?.id !== "string" || !/^[\w!.-]{1,200}$/.test(p.id) || have.has(p.id)) continue;
+    if (typeof p?.id !== "string" || !/^[\w!.+/=-]{1,200}$/.test(p.id) || have.has(p.id)) continue;
     have.add(p.id);
     const clean = { id: p.id };
     for (const key of ["w", "h", "t"]) if (Number.isFinite(p[key])) clean[key] = p[key];
@@ -1132,7 +1140,7 @@ let editing = false, albumRows = [], folderRows = [], trail = [], albumsNote = "
 function drawRows() {
   const wanted = $("find").value.trim().toLocaleLowerCase();
   const fits = (s) => s.title.toLocaleLowerCase().includes(wanted);
-  const listed = [{ ...FAVORITES, count: favorites.length }, ...settings.searches.map(searchSource), CAMERA_ROLL, PICTURES, ...albumRows];
+  const listed = [{ ...FAVORITES, count: favorites.length }, ...settings.searches.map(searchSource), ...settings.shared, CAMERA_ROLL, PICTURES, ...albumRows];
   const a = listed.filter((s) => fits(s) && !settings.removed.includes(s.id)), f = folderRows.filter(fits);
   $("album-list").replaceChildren(...a.map((s) => row(s)), ...(albumsNote ? [message(albumsNote)] : []));
   $("folder-list").replaceChildren(...f.map((s) => row(s, () => { trail.push(s); $("find").value = ""; showFolders(); $("crumbs").focus({ preventScroll: true }); })),
@@ -1145,9 +1153,10 @@ function drawRows() {
 }
 $("find").oninput = drawRows;
 
-/** Edit list: albums never used leave the list; a search is forgotten. */
+/** Edit list: albums never used leave the list; a search or link is forgotten. */
 function takeOff(source) {
   if (isSearch(source.id)) settings.searches = settings.searches.filter((w) => searchSource(w).id !== source.id);
+  else if (isICloud(source.id)) settings.shared = settings.shared.filter((s) => s.id !== source.id);
   else settings.removed.push(source.id);
   choose(source, false);
   showEditing();
@@ -1174,6 +1183,27 @@ $("search-form").onsubmit = (e) => {
   choose(searchSource(same), true);
   drawRows();
   $("search-note").textContent = `Added ${same}. It fills up as your photos are read.`;
+};
+
+$("icloud-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const link = $("icloud-link").value, id = albumID(link), say = (words) => { $("icloud-note").textContent = words; };
+  if (!link.trim()) return;
+  if (!id) {
+    return say(isOldLink(link) ? "That’s an older shared album, which Apple lets only its own website read. Upgrade it in Photos on iOS 27 or macOS 27, then copy its new link."
+      : "That isn’t a shared album link. It starts with photos.icloud.com/shared/album/.");
+  }
+  say("Opening the album…");
+  try {
+    const source = { id, title: await albumTitle(id) };
+    settings.shared = [source, ...settings.shared.filter((s) => s.id !== id)];
+    choose(source, true);
+    drawRows();
+    $("icloud-link").value = "";
+    say(`Added ${source.title}. It fills up as its photos are found.`);
+  } catch (e) {
+    say(e instanceof OneDrive.Missing ? "Apple says that album isn’t open to anyone with the link. Check its sharing options in Photos, then try again." : "Couldn’t reach iCloud just now. Please try again.");
+  }
 };
 
 const why = (e) => (e instanceof OneDrive.SignedOut ? "Your sign-in ran out. Press Done to sign in again." : "Couldn’t reach OneDrive just now.");
@@ -1288,7 +1318,7 @@ $("sign-out").onclick = async () => {
   await OneDrive.signOut();
   // Everything about the photos goes; how the slideshow looks and sounds stays.
   for (const key of ["seen", "favorites", "hidden", "hidden-days"]) localStorage.removeItem(`${STORE}-${key}`);
-  Object.assign(settings, { mix: "shuffle", albums: [], searches: [], removed: [] });
+  Object.assign(settings, { mix: "shuffle", albums: [], searches: [], shared: [], removed: [] });
   saveSettings();
   location.reload();
 };
