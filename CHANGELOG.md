@@ -14,6 +14,7 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 - iCloud shared albums, as a trial: paste an album's link in Settings and it's shuffled in with the rest. It works for albums made or upgraded in iOS 27 or macOS 27 and shared with anyone who has the link, with steps for sharing one in Settings and the guide.
 - Captions say whether a photo is from Apple Photos or OneDrive.
 - Settings is in four tabs, and **Edit list** takes off albums you never play.
+- **Photo size** in Settings › Photos: fill the screen as before, or show each photo whole, at its original shape, in a felt matte of dark green, purple, black or red.
 
 ### Fixed
 - The mouse pointer no longer disappears while you choose albums in Settings on a computer.

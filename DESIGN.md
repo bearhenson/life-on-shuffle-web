@@ -36,4 +36,6 @@ Microsoft's real sign-in works with Scott's OneDrive (30 December 2026).
 
 30 December 2026, iCloud shared albums. Checked in Chromium at iPad Pro 11 (on its side) and iPhone 13 sizes, with a stand-in for Apple and drawn photos: an old link, a wrong link, an album that isn't open, adding one, playing it, hiding a photo, reloading, and taking the album off. Then Scott's real test album played at both sizes: all 7 photos, with places on the 5 that have one, and the browser could read their colour for night mode.
 
+30 December 2026, photo size and felt mattes. Checked in Chromium at iPad (upright and on its side) and iPhone 13 sizes, with drawn photos: wide, upright and square photos whole in each of the four felts, the choice applying at once and kept after a reload, a filter leaving the matte alone, going back, turning the device, and filling the screen as before. No page errors.
+
 Not checked yet: a big iCloud shared album, any real iPad or iPhone, keeping the screen awake in Safari, VoiceOver, larger text, how big albums perform, how the sounds seem on a real speaker, and whether browsers may read the colour of real OneDrive photos.

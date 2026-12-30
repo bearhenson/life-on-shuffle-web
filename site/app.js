@@ -25,6 +25,8 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const touch = matchMedia("(hover: none)").matches || navigator.maxTouchPoints > 1;
 const CONTROLS_SECONDS = touch ? 5 : 3.5;
 const AWAKE = [[0, "While photos play"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [20, "20 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 hour"], [120, "2 hours"], [240, "4 hours"]];
+const FITS = [["fill", "Fill the screen"], ["original", "Original shape"]];
+const MATTES = [["green", "Green felt"], ["purple", "Purple felt"], ["black", "Black felt"], ["red", "Red felt"]];
 const TRANSITIONS = [["crossFade", "Cross-fade"], ["fadeToBlack", "Fade to Black"], ["slide", "Slide"], ["push", "Push"], ["zoom", "Zoom"]];
 const FILTERS = {
   original: ["Original", ""],
@@ -45,7 +47,7 @@ const save = (key, value) => { try { localStorage.setItem(`${STORE}-${key}`, JSO
 // added in Settings; shared: iCloud albums added by link, [{ id, title }];
 // removed: ids taken off the list of albums.
 const settings = {
-  mix: "shuffle", albums: [], searches: [], shared: [], removed: [], seconds: 15, transition: "crossFade", filter: "original",
+  mix: "shuffle", albums: [], searches: [], shared: [], removed: [], seconds: 15, transition: "crossFade", filter: "original", fit: "fill", matte: "green",
   zen: false, zenSound: "ocean", zenVolume: 0.5, soundAlways: false, muted: false,
   awake: 0, clock: "off", weather: "off", town: null, fahrenheit: usesFahrenheit(), cornerFade: false, cornerSeconds: 10,
   night: "off", sleep: false, sleepFrom: "22:00", sleepTo: "07:00", ...load("settings", {}),
@@ -300,15 +302,8 @@ async function present(item, { img, src }, { backward = false, swipe = null, qui
   const el = document.createElement("div");
   el.className = "slide";
   img.alt = caption(item).join(", ");
-  const shape = (img.naturalWidth / img.naturalHeight) / (innerWidth / innerHeight);
-  if (shape < 0.8) {
-    el.classList.add("fit");
-    const behind = img.cloneNode();
-    behind.className = "behind";
-    behind.alt = "";
-    el.append(behind);
-  }
   el.append(img);
+  frame(el, img);
   $("stage").append(el);
   clearPeek();
   drift(img);
@@ -327,12 +322,25 @@ async function present(item, { img, src }, { backward = false, swipe = null, qui
   prepareNext();
 }
 
+/** Fills the screen with the photo, or sets it whole in its matte (Settings ›
+ *  Photo size). When filling, a photo much narrower than the screen shows
+ *  whole on a blurred copy of itself. */
+function frame(el, img) {
+  const shape = img.naturalWidth / img.naturalHeight, matted = settings.fit === "original";
+  const narrow = !matted && shape / (innerWidth / innerHeight) < 0.8;
+  el.style.setProperty("--shape", shape || 1);
+  el.classList.toggle("matted", matted);
+  el.classList.toggle("fit", narrow);
+  el.querySelector(".behind")?.remove();
+  if (narrow) el.prepend(Object.assign(img.cloneNode(), { className: "behind", alt: "", style: "" }));
+}
+
 /** A slow zoom toward a random point. A wide photo on an upright screen pans
  *  slowly across instead, so the whole scene shows. */
 function drift(img) {
   img.getAnimations().forEach((a) => a.cancel());
   img.style.width = img.style.transformOrigin = "";
-  if (reduceMotion.matches) return;
+  if (reduceMotion.matches || img.closest(".matted")) return;
   const shape = (img.naturalWidth / img.naturalHeight) / (innerWidth / innerHeight);
   const timing = { duration: (photoSeconds() + 4) * 1000, easing: "linear", fill: "forwards" };
   if (shape > 1.25 && !img.closest(".fit")) {
@@ -351,13 +359,15 @@ function drift(img) {
 let resizeTimer = null;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    const img = current?.el.querySelector("img:not(.behind)");
-    if (!img) return;
-    drift(img);
-    if (paused) img.getAnimations().forEach((a) => a.pause());
-  }, 300);
+  resizeTimer = setTimeout(reframe, 300);
 });
+function reframe() {
+  const img = current?.el.querySelector("img:not(.behind)");
+  if (!img) return;
+  frame(current.el, img);
+  drift(img);
+  if (paused) img.getAnimations().forEach((a) => a.pause());
+}
 
 function transition(from, to, backward, swipe, quick) {
   if (!from) return to.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduceMotion.matches ? 0 : 900 }).finished;
@@ -394,9 +404,10 @@ function showPeek(dir, dx) {
     if (!img) return;
     if (!img.src) img.src = (dir > 0 ? forward : history).at(-1)?.src ?? "";
     const el = Object.assign(document.createElement("div"), { className: "slide" });
-    if ((img.naturalWidth / img.naturalHeight) / (innerWidth / innerHeight) < 0.8) el.classList.add("fit");
     img.alt = "";
     el.append(img);
+    frame(el, img);
+    img.onload = () => frame(el, img); // an earlier photo's shape is known once it's back
     stage.append(el);
     peek = { el, dir };
   }
@@ -735,7 +746,8 @@ function nightNow() {
 }
 function applyFilter() {
   const filter = FILTERS[settings.filter]?.[1] ?? "", night = nightNow();
-  stage.style.filter = [filter, night ? "brightness(0.62) saturate(0.85)" : ""].filter(Boolean).join(" ") || "none";
+  if (filter) stage.style.setProperty("--filter", filter); else stage.style.removeProperty("--filter"); // on the photos, not their matte
+  stage.style.filter = night ? "brightness(0.62) saturate(0.85)" : "none";
   $("world-map").querySelector("canvas").style.filter = filter || "none";
   document.body.classList.toggle("night", night);
 }
@@ -1258,6 +1270,13 @@ function tick(id, key, changed) {
 }
 menu("transition", TRANSITIONS, "transition");
 menu("filter", Object.entries(FILTERS).map(([id, [title]]) => [id, title]), "filter", applyFilter);
+function applyMatte() {
+  stage.dataset.matte = settings.matte;
+  $("matte-line").hidden = settings.fit !== "original";
+}
+menu("fit", FITS, "fit", () => { applyMatte(); reframe(); });
+menu("matte", MATTES, "matte", applyMatte);
+applyMatte();
 menu("zen-sound", Sound.SOUNDS, "zenSound", updateSound);
 menu("awake", AWAKE, "awake", keepAwake);
 menu("clock-style", [["off", "Off"], ["time", "Time"], ["timeAndDate", "Time and date"]], "clock", showClock);
