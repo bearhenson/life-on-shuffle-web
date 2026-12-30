@@ -17,7 +17,7 @@ import { findTown, forecastURL, usesFahrenheit, weatherAt, weatherText } from ".
 const $ = (id) => document.getElementById(id);
 const stage = $("stage");
 const STORE = "life-on-shuffle-web";
-const CREDIT_SECONDS = 8, NEARBY_KM = 25, HISTORY = 50, FAVORITES_KEEP = 1000, DETOUR_MOST = 200;
+const CREDIT_SECONDS = 8, LINGER_SECONDS = 2.5, NEARBY_KM = 25, HISTORY = 50, FAVORITES_KEEP = 1000, DETOUR_MOST = 200;
 const FAVORITES = { id: "favorites", title: "♥ Favorites" };
 const PICTURES = { id: "special:photos", title: "Pictures" };
 const STEPS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600, 900, 1800];
@@ -638,7 +638,7 @@ function showControls() {
   if (dialogOpen()) return;
   if (Date.now() - lastUsed > 30e3) { lastUsed = Date.now(); keepAwake(); } // the time awake starts again
   document.body.classList.add("controls");
-  document.body.classList.remove("idle");
+  document.body.classList.remove("idle", "nav-off");
   clearTimeout(controlsTimer);
   controlsTimer = setTimeout(hideControls, CONTROLS_SECONDS * 1000);
 }
@@ -651,16 +651,16 @@ function hideControls() {
   document.body.classList.add("idle");
   toggleDislikeMenu(false);
 }
-/** A tap or click on the photo shows the controls. Once they're showing, it
- *  opens the original; they fade by themselves. */
+/** A tap or click on the photo: ‹ ❚❚ › go at once, so the caption's links are
+ *  free, and the rest follows a moment later. */
 function photoTap() {
   const b = document.body.classList;
   if (!$("dislike-menu").hidden) return toggleDislikeMenu(false);
-  const url = b.contains("controls") && !sleeping && current && original(current.photo);
-  showControls();
-  if (!url) return;
-  const tab = open(url, "_blank");
-  if (tab) tab.opener = null; else note("Your browser stopped the new tab. Use the button under the caption.");
+  if (!b.contains("controls") || b.contains("nav-off") || sleeping) return showControls();
+  b.add("nav-off");
+  b.remove("credit-on", "hint");
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(hideControls, LINGER_SECONDS * 1000);
 }
 function flashHint() {
   $("hint").textContent = touch ? "Swipe for photos · tap for buttons · double-tap for ♥" : "F for full screen · ← → · Space pauses · double-click for ♥";
@@ -932,7 +932,12 @@ stage.addEventListener("click", (e) => {
 });
 stage.addEventListener("dblclick", (e) => { if (!fromTouch()) favoriteAt(e.clientX, e.clientY); });
 addEventListener("mousemove", (e) => {
-  if (!fromTouch() && (e.movementX || e.movementY)) showControls();
+  if (fromTouch() || !(e.movementX || e.movementY)) return;
+  // After a click on the photo, ‹ ❚❚ › stay away while the mouse goes to the caption.
+  if (document.body.classList.contains("nav-off") && document.body.classList.contains("controls")) {
+    clearTimeout(controlsTimer);
+    controlsTimer = setTimeout(hideControls, LINGER_SECONDS * 1000);
+  } else showControls();
 });
 document.addEventListener("focusin", showControls);
 addEventListener("keydown", (e) => {
