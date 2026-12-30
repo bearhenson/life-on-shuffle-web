@@ -6,3 +6,6 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 
 ### Added
 - The first version: a full-screen slideshow of your own OneDrive photos for iPads and iPhones. Tick any number of albums and folders and they're shuffled together, or pick one of the Mac app's mixes. With captions, swipes, ♥ Favorites, 👎 Not for me and a clock.
+
+### Fixed
+- The mouse pointer no longer disappears while you choose albums in Settings on a computer.

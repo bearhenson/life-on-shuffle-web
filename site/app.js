@@ -346,6 +346,7 @@ function showControls() {
 }
 function hideControls() {
   clearTimeout(controlsTimer);
+  if (settingsOpen()) return; // or the pointer would vanish over Settings
   // Someone using the keyboard keeps the button they're on.
   if (document.activeElement?.matches("button:focus-visible, a:focus-visible") || !$("status").hidden) { controlsTimer = setTimeout(hideControls, 1000); return; }
   document.body.classList.remove("controls", "credit-on");
@@ -515,7 +516,7 @@ function openSettings() {
   $("find").value = "";
   showMixes();
   showChosen();
-  document.body.classList.remove("controls");
+  document.body.classList.remove("controls", "idle");
   $("settings").showModal();
   $("done").focus({ preventScroll: true });
   showAlbums();
