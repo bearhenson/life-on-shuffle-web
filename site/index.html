@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Only this page's own code runs, and it can talk only to Microsoft's
+       sign-in and OneDrive (Microsoft Graph). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Life on Shuffle</title>
+  <meta name="description" content="A full-screen slideshow of your own photos, shuffled.">
+  <meta name="theme-color" content="#000000">
+  <!-- Added to the Home Screen on iPhone or iPad, it opens full screen like an app. -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Life on Shuffle">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="stage" aria-label="Your photos"></main>
+  <div id="shade"></div>
+  <div id="clock" hidden aria-hidden="true"><div id="clock-time"></div><div id="clock-date"></div></div>
+
+  <button class="edge" id="prev" title="Previous photo (←)" aria-label="Previous photo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="edge" id="next" title="Next photo (→)" aria-label="Next photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="playpause" aria-label="Pause" title="Pause or play (Space)">
+    <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37"/></svg>
+    <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>
+    <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.3 0-1.7L9.6 4.3C8.9 3.9 8 4.4 8 5.2Z"/></svg>
+  </button>
+  <div id="paused-pill" class="pill" role="status"></div>
+
+  <!-- The caption: which album or mix, when it was taken, how long ago -->
+  <section id="credit" aria-label="About this photo">
+    <div id="kicker"></div>
+    <h1 id="title"></h1>
+    <p id="byline"></p>
+    <nav id="links"></nav>
+  </section>
+
+  <!-- One column, top right: shown with the other controls -->
+  <div id="chrome">
+    <button class="round" id="gear" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+    </button>
+    <button class="round" id="fullscreen" title="Full screen (F)" aria-label="Full screen" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <button class="round" id="favorite" title="Add to Favorites (L)" aria-label="Add to Favorites" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.8 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.4 0 5.7 3.3 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3Z"/></svg>
+    </button>
+    <button class="round" id="dislike" title="Not for me: never show this photo again" aria-label="Not for me: never show this photo again">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 14V3h3v11h-3ZM17 14l-4.2 6.4c-.5.8-1.6 1-2.3.4-.5-.4-.7-1-.5-1.6L11 15H5.2a2 2 0 0 1-2-2.3l1.2-7.6A2.4 2.4 0 0 1 6.8 3H17"/></svg>
+    </button>
+  </div>
+  <div class="pill" id="note" role="status"></div>
+
+  <!-- Nothing to show yet: signing in, looking for photos, or what went wrong -->
+  <div id="status" hidden>
+    <img id="status-logo" src="icon.svg" alt="" width="84" height="84">
+    <h2 id="status-title"></h2>
+    <p id="status-message" role="status"></p>
+    <button type="button" class="primary" id="status-action" hidden></button>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="panel">
+      <div class="panel-head">
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" class="primary" id="done">Done</button>
+      </div>
+      <div class="panel-body">
+        <h3 id="mix-title">What to show</h3>
+        <div id="mixes" role="radiogroup" aria-labelledby="mix-title"></div>
+
+        <!-- Any number of albums and folders, shuffled together -->
+        <section id="albums" aria-labelledby="albums-title">
+          <h3 id="albums-title" tabindex="-1">Your albums <small>tick as many as you like; they’re shuffled together</small></h3>
+          <div id="chosen" aria-live="polite"></div>
+          <input type="search" id="find" placeholder="Find an album or folder" aria-label="Find an album or folder" autocomplete="off">
+          <div id="album-list" class="rows"></div>
+          <h4 id="folders-title">Folders <small>subfolders are included</small></h4>
+          <nav id="crumbs" tabindex="-1" aria-label="Folder"></nav>
+          <div id="folder-list" class="rows"></div>
+        </section>
+
+        <h3 id="seconds-title">Time on each photo</h3>
+        <div class="slider-row">
+          <input type="range" id="seconds" min="0" step="1" aria-labelledby="seconds-title">
+          <span id="seconds-label"></span>
+        </div>
+
+        <h3 id="clock-title">Clock</h3>
+        <select id="clock-style" aria-labelledby="clock-title">
+          <option value="off">Off</option><option value="time">Time</option><option value="timeAndDate">Time and date</option>
+        </select>
+
+        <h3>Hidden with 👎</h3>
+        <div class="line"><span id="hidden-summary"></span> <button type="button" class="quiet" id="unhide">Show them again</button></div>
+
+        <h3>OneDrive</h3>
+        <div class="line"><span id="account"></span> <button type="button" class="quiet" id="sign-out">Sign out</button></div>
+        <p class="fine">Your photos come straight from OneDrive to this device. They’re only read, and nobody else can see them here. Settings, ♥ Favorites and photo lists stay in this browser.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
