@@ -126,8 +126,7 @@ body.controls #close { opacity: 1; pointer-events: auto; }
 #next { margin-left: 60px; }
 body.controls :is(#playpause, .edge) { opacity: 1; pointer-events: auto; }
 body.controls .edge:disabled { opacity: 0.35; cursor: default; }
-/* A tap on the photo clears ‹ ❚❚ › at once, so the caption can be reached. */
-body.nav-off.controls :is(#playpause, .edge) { opacity: 0; pointer-events: none; transition-duration: 0.15s; }
+body.controls #stage { cursor: pointer; }
 #paused-pill { position: fixed; top: var(--top); left: var(--left); opacity: 0; pointer-events: none; transition: opacity 0.4s var(--ease); }
 body.paused #paused-pill { opacity: 1; }
 body:has(#close:not([hidden])) #paused-pill { left: calc(var(--left) + 56px); }
