@@ -13,7 +13,7 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 - A small page that opens an iCloud photo from Family Favorites in Notion in Photos on your Mac.
 - iCloud shared albums, as a trial: paste an album's link in Settings and it's shuffled in with the rest. It works for albums made or upgraded in iOS 27 or macOS 27 and shared with anyone who has the link, with steps for sharing one in Settings and the guide.
 - Captions say whether a photo is from Apple Photos or OneDrive.
-- Tap or click a photo while the buttons are showing to open the original in OneDrive, or its shared album in iCloud. A tap no longer hides the buttons; they fade by themselves.
+- A button under the caption opens an Apple Photos photo's shared album in iCloud, as one already did for OneDrive photos.
 - **More from this day** and **More from around here** bring OneDrive and shared album photos together, whichever is playing, and count a photo that's in both once.
 - Settings is in four tabs, and **Edit list** takes off albums you never play.
 - **Photo size** in Settings › Photos: fill the screen as before, or show each photo whole, at its original shape, in a felt matte of dark green, purple, black or red.
