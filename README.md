@@ -6,7 +6,7 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 
 ### What to show
 - **Albums I choose:** tick **as many OneDrive albums and folders as you like**, and they're shuffled together. Find one by name, or open folders to look inside. A folder brings its subfolders.
-- **iCloud shared albums:** paste an album's link and it joins the shuffle, straight from Apple Photos. In Photos on iOS 27 or macOS 27, share an album with **Anyone with the link** and copy its link. Anyone who has that link can see the album. Older shared albums need upgrading in Photos first. Apple doesn't document this, so it's a trial and could stop working.
+- **iCloud shared albums:** paste an album's link and it joins the shuffle, straight from Apple Photos. In Photos on iOS 27 or macOS 27, share an album with **Anyone with the link** and copy its link. Anyone who has that link can see the album. Older shared albums need upgrading in Photos first. The steps for iPhone, iPad and Mac are under the link box and in the guide. Apple doesn't document this, so it's a trial and could stop working.
 - **Other iCloud albums**, once the Mac app can copy them to OneDrive (being built there): each one shows in the list by itself. Apple gives web pages no way to read albums that aren't shared.
 - **Fair shares:** a big album comes up more often than a small one, by the square root of its size, so it doesn't drown the rest. No photo repeats until the rest of its album has had a turn.
 - **Your own searches:** type a place, year, month, season, folder or word ("Paris", "summer 2019") and your matching photos join the shuffle. Everything is matched on your device.

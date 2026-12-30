@@ -1011,6 +1011,7 @@ for (const item of document.querySelectorAll("#guide-icons li")) { // the real b
   for (const id of item.dataset.icon.split(" ")) icon.append(...[...$(id).querySelectorAll("svg:not(.ring, .i-play)")].map((svg) => svg.cloneNode(true)));
   item.append(icon, words);
 }
+$("guide-icloud").append(...[...$("icloud-steps").childNodes].map((n) => n.cloneNode(true)));
 function showGuide(tab = "tab-guide") {
   if (dialogOpen()) { if (!load("guided", false)) setTimeout(showGuide, 2500); return; }
   if (typeof tab !== "string") tab = "tab-guide";
@@ -1190,8 +1191,9 @@ $("icloud-form").onsubmit = async (e) => {
   const link = $("icloud-link").value, id = albumID(link), say = (words) => { $("icloud-note").textContent = words; };
   if (!link.trim()) return;
   if (!id) {
-    return say(isOldLink(link) ? "That’s an older shared album, which Apple lets only its own website read. Upgrade it in Photos on iOS 27 or macOS 27, then copy its new link."
-      : "That isn’t a shared album link. It starts with photos.icloud.com/shared/album/.");
+    $("icloud-how").open = true;
+    return say(isOldLink(link) ? "That’s an older shared album, which can’t play here yet. Upgrade it in Photos, then copy its new link. The steps are below."
+      : "That isn’t a shared album link. It starts with photos.icloud.com/shared/album/. The steps are below.");
   }
   say("Opening the album…");
   try {
@@ -1202,7 +1204,8 @@ $("icloud-form").onsubmit = async (e) => {
     $("icloud-link").value = "";
     say(`Added ${source.title}. It fills up as its photos are found.`);
   } catch (e) {
-    say(e instanceof OneDrive.Missing ? "Apple says that album isn’t open to anyone with the link. Check its sharing options in Photos, then try again." : "Couldn’t reach iCloud just now. Please try again.");
+    if (e instanceof OneDrive.Missing) $("icloud-how").open = true;
+    say(e instanceof OneDrive.Missing ? "Apple says that album isn’t open to anyone with the link. Check its sharing options in Photos, then try again. The steps are below." : "Couldn’t reach iCloud just now. Please try again.");
   }
 };
 
