@@ -1,6 +1,6 @@
 # 0003. iCloud albums reach the web through OneDrive
 
-Date: 2026-12-30 · Status: Accepted, not built yet
+Date: 2026-12-30 · Status: Accepted, built in the Mac app (its record 0004)
 
 ## Context
 Many of Scott's photos are only in iCloud Photos, and Apple gives web pages no way to read it. PhotoKit works only in apps.

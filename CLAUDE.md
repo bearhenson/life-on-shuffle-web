@@ -18,7 +18,7 @@ Scott isn't a web developer, so explain changes in plain language, briefly, and 
 - **No build step and no dependencies.** Plain HTML, CSS and JavaScript modules.
 - **The Microsoft app ID isn't in the repo.** It isn't a secret, but it lives in the repository variable `ONEDRIVE_CLIENT_ID` (published) or the gitignored `site/config.js` (your Mac). Never print a token or an iCloud album link, or put real photos or their details in tests, screenshots or commits.
 - **The photo comes first.** Text and controls stay hidden except the caption on each new photo, or after a tap or a mouse move.
-- **Mixes match the Mac app** (`Sources/App/Mix.swift` and `Feed.swift` there), except **Right now**, which is only here so far. Change the two together.
+- **Mixes match the Mac app** (`Sources/App/Mix.swift` and `Feed.swift` there). Change the two together.
 - **No secrets in any file.** Keys and tokens come from the environment or a secret store, never from the repo.
 - **Keep `README.md` current.** Every change that adds, removes or changes a feature also updates the Features list in `README.md`, in the same commit.
 
