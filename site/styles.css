@@ -34,10 +34,8 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1
 /* --- Photos --------------------------------------------------------------- */
 #stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
 .slide { position: absolute; inset: 0; overflow: hidden; background: #000; will-change: transform, opacity; }
-.slide img { width: 100%; height: 100%; object-fit: cover; display: block; will-change: transform; filter: var(--filter, none); }
-/* A photo much narrower than the screen shows whole, on a blurred copy of itself. */
-.slide.fit img { position: absolute; inset: 0; object-fit: contain; }
-.slide.fit img.behind { object-fit: cover; filter: blur(40px) brightness(0.55) var(--filter,); transform: scale(1.15); }
+/* A tall photo is cropped a little above its middle, where faces usually are. */
+.slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; display: block; will-change: transform; filter: var(--filter, none); }
 /* Original shape: the whole photo in a felt matte, with a pale bevelled edge as a cut mat has. */
 .slide.matted {
   --mat: 6vmin; display: grid; place-items: center;

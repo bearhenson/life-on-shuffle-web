@@ -44,3 +44,5 @@ Not checked yet: a big iCloud shared album, any real iPad or iPhone, keeping the
 30 December 2026, opening originals and related photos. Checked in Chromium at iPhone 13, iPad Pro 11 and 1280 × 800 computer sizes, with stand-ins for Microsoft and Apple: taps on the photo show and hide the buttons and open nothing, the caption's button opens the right address, double-tap adds a ♥, and More from this day plays photos from both places. Not checked: Safari on a real iPhone or iPad.
 
 30 December 2026, saying where related photos are. Checked in Chromium at iPhone 13 (upright and on its side) and 1280 × 800 computer sizes, with stand-in photos: both buttons give the counts for Apple Photos and OneDrive, long ones wrap onto two even lines, and More from this day plays as many as it says.
+
+30 December 2026, filling the screen edge to edge. Checked in Chromium at an ultra-wide size (1720 × 720) and iPhone 13, with drawn photos: upright, square and wide ones all reach every edge, also after changing the window's shape, and the felt matte still works. No page errors. Not checked: real photos of people, which the browser can't crop around.
