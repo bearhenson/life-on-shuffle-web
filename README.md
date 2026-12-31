@@ -23,7 +23,7 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 - **Zen mode:** at least 30 seconds a photo, a slow 4-second fade, a gentler drift, and calming **sound** made in the browser (ocean, rain, birds, soft tones or lo-fi beats). It passes over very dark and loud red photos when the browser can tell. The sound can play outside Zen mode too.
 - **Night mode** dims the photos and prefers darker ones, and **Sleep overnight** shows a black screen between the hours you choose.
 - **Swipe** for the next or previous photo, **tap** to show or hide the buttons, **double-tap** to add to ♥ Favorites, **press and hold** for Settings, **swipe up** to rest (pause, sound off). With a keyboard: ← →, Space, L, F and ?.
-- **♥ Favorites**, which you can play like an album and move to another browser with a file, and **👎 Not for me** (never show this photo, or that whole day, again). Nothing changes in OneDrive or Apple Photos.
+- **♥ Favorites**, which you can play like an album and move to another browser with a file, and **👎 Not for me** (one tap, and that photo never shows again). Nothing changes in OneDrive or Apple Photos.
 - **Download** the original photo from OneDrive, or the largest copy in a shared album.
 - **Time on each photo** from 10 seconds to 30 minutes, and an optional **clock** and **weather** for a town you type, which can fade after a few seconds.
 - **How to use Life on Shuffle** opens the first time and from **?**, with a guide to every button and to opening it full screen on your device.
