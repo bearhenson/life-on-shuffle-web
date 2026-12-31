@@ -55,7 +55,7 @@ const settings = {
 const saveSettings = () => save("settings", settings);
 let favorites = load("favorites", []);   // the photos' details, newest first
 let hidden = new Set(load("hidden", [])); // ids
-let hiddenDays = new Set(load("hidden-days", []));
+let hiddenDays = new Set(load("hidden-days", [])); // from when 👎 could hide a whole day
 const dayOf = (photo) => (photo.t == null ? "" : new Date(photo.t * 1000).toDateString());
 const isHidden = (photo) => hidden.has(photo.id) || (hiddenDays.size > 0 && hiddenDays.has(dayOf(photo)));
 
@@ -491,7 +491,6 @@ function showCaption() {
   if (photo.lat != null) more("More from around here", "From around here", all.filter((p) => p.lat != null && kilometres(p.lat, p.lng, photo.lat, photo.lng) < NEARBY_KM));
   $("links").replaceChildren(...links);
   showHeart();
-  toggleDislikeMenu(false);
   document.body.classList.add("credit-on");
   clearTimeout(captionTimer);
   captionTimer = setTimeout(() => document.body.classList.remove("credit-on"), CREDIT_SECONDS * 1000);
@@ -556,24 +555,17 @@ function favoriteAt(x, y) {
     { transform: "translate(-50%, -60%) scale(1.05)", opacity: 0 },
   ], { duration: 950 }).finished.then(() => heart.remove());
 }
-function toggleDislikeMenu(open = $("dislike-menu").hidden) {
-  $("dislike-menu").hidden = !open;
-  $("dislike").setAttribute("aria-expanded", open);
-  $("hide-day").hidden = current?.photo.t == null;
-}
-function hideCurrent(wholeDay) {
-  toggleDislikeMenu(false);
-  if (!current || busy) return;
+function hideCurrent() {
+  if (!current) return;
   const { photo } = current;
-  if (wholeDay) hiddenDays.add(dayOf(photo)); else hidden.add(photo.id);
+  hidden.add(photo.id);
   save("hidden", [...hidden]);
-  save("hidden-days", [...hiddenDays]);
   favorites = favorites.filter((p) => !isHidden(p));
   save("favorites", favorites);
   history = history.filter((h) => !isHidden(h.photo));
   forward = forward.filter((h) => !isHidden(h.photo));
-  note(`You won’t see ${wholeDay ? "that day" : "that photo"} again. Nothing changed in ${cameFrom(photo)}.`);
-  advance();
+  note(`You won’t see that photo again. Nothing changed in ${cameFrom(photo)}.`);
+  advance({ quick: true });
 }
 
 // --- Download: the original from OneDrive, or iCloud's largest copy ----------
@@ -645,13 +637,11 @@ function hideControls() {
   if (document.activeElement?.matches("button:focus-visible, a:focus-visible") || !$("status").hidden) { controlsTimer = setTimeout(hideControls, 1000); return; }
   document.body.classList.remove("controls", "credit-on");
   document.body.classList.add("idle");
-  toggleDislikeMenu(false);
 }
 /** A tap or click on the photo: ‹ ❚❚ › go at once, so the caption's links are
  *  free, and the rest follows a moment later. */
 function photoTap() {
   const b = document.body.classList;
-  if (!$("dislike-menu").hidden) return toggleDislikeMenu(false);
   if (!b.contains("controls") || b.contains("nav-off") || sleeping) return showControls();
   b.add("nav-off");
   b.remove("credit-on", "hint");
@@ -766,7 +756,7 @@ function checkSleep() {
   const wake = new Date();
   wake.setHours(0, minutes(settings.sleepTo), 0, 0);
   $("sleep-text").textContent = `Sleeping until ${wake.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
-  if (sleeping) { upcoming = null; toggleDislikeMenu(false); status(null); schedule(); }
+  if (sleeping) { upcoming = null; status(null); schedule(); }
   else advance({ now: true });
   showClock();
   showWeather();
@@ -947,15 +937,13 @@ addEventListener("keydown", (e) => {
   else if (e.key === "l" || e.key === "L") toggleFavorite();
   else if (e.key === "f" || e.key === "F") toggleFullscreen();
   else if (e.key === "?") showGuide();
-  else if (e.key === "Escape") toggleDislikeMenu(false);
 });
 $("next").onclick = () => { showControls(); advance({ quick: true }); };
 $("prev").onclick = () => { showControls(); goBack({ quick: true }); };
 $("playpause").onclick = () => setPaused(!paused);
 $("favorite").onclick = () => { showControls(); toggleFavorite(); };
-$("dislike").onclick = () => { showControls(); toggleDislikeMenu(); };
-$("hide-photo").onclick = () => hideCurrent(false);
-$("hide-day").onclick = () => hideCurrent(true);
+// The second click of a double-click would hide the next photo too.
+$("dislike").onclick = (e) => { showControls(); if (e.detail < 2) hideCurrent(); };
 $("download").onclick = download;
 $("mute").onclick = () => { settings.muted = !settings.muted; saveSettings(); updateSound(); showControls(); };
 $("help").onclick = () => showGuide();

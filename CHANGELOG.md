@@ -2,6 +2,11 @@
 
 Changes people can see, newest first, in the [Keep a Changelog](https://keepachangelog.com) style. When you ship a change people will notice, add a line under today's date (start the section if it isn't there). The **Changelog** check on pull requests fails when code changes without a line here; add the `no changelog` label for changes nobody will notice.
 
+## 2026-12-31
+
+### Changed
+- **👎 Not for me** hides the photo as soon as you tap it, with no second choice to make. Hiding a whole day is gone; days you hid before stay hidden until you choose **Show them again** in Settings.
+
 ## 2026-12-30
 
 ### Added

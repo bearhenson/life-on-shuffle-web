@@ -110,7 +110,6 @@ body.hint #hint { opacity: 1; }
 body:has(#note.on) #hint { opacity: 0; }
 #mute .sound-off, #mute.is-muted .sound-on { display: none; }
 #mute.is-muted .sound-off { display: block; }
-#dislike-menu { position: absolute; right: 56px; bottom: 0; display: flex; gap: 8px; white-space: nowrap; }
 #close { position: fixed; top: var(--top); left: var(--left); opacity: 0; pointer-events: none; transition: opacity 0.4s var(--ease); }
 body.controls #close { opacity: 1; pointer-events: auto; }
 #tip { position: fixed; z-index: 40; max-width: 260px; border-radius: 12px; pointer-events: none; background: #1c232e; }
@@ -272,17 +271,14 @@ select option { color: #000; }
   #chrome { flex-direction: row; gap: 6px; }
   #playpause, .edge { top: calc(var(--top) + 98px); }
   body.controls #paused-pill { opacity: 0; }
-  #dislike-menu { bottom: auto; right: 0; top: 52px; }
   #note { top: calc(var(--top) + 60px); z-index: 20; }
   #about { -webkit-line-clamp: 2; }
   #links { gap: 6px; }
   .pill-link, button.pill-link { padding-inline: 12px; font-size: 13px; }
 }
-body:has(#dislike-menu:not([hidden])) :is(#playpause, .edge, #note) { visibility: hidden; }
 /* Phones on their side: the buttons in a row, and the caption beside ‹ ❚❚ ›. */
 @media (max-height: 520px) {
   #chrome { flex-direction: row; }
-  #dislike-menu { bottom: auto; right: 0; top: 52px; }
   #hint { display: none; }
   #about { -webkit-line-clamp: 1; }
   #world { margin-top: 6px; }
