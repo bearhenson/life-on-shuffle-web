@@ -19,5 +19,8 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 - **Photo size** in Settings › Photos: fill the screen as before, or show each photo whole, at its original shape, in a felt matte of dark green, purple, black or red.
 - The album list in Settings is in two sections, **Apple Photos** and **OneDrive**, as in the Mac app. Each says how many are ticked, and opens or closes with a tap on its name.
 
+### Changed
+- **More from this day** and **More from around here** say where their photos are before you click, such as “3 in Apple Photos, 12 on OneDrive”.
+
 ### Fixed
 - The mouse pointer no longer disappears while you choose albums in Settings on a computer.

@@ -1,7 +1,7 @@
 // Run with: node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Feed, homeOf, isThisWeekInEarlierYear, matches, parts, shares, withoutTwins } from "../site/mixes.js";
+import { Feed, homeOf, isThisWeekInEarlierYear, matches, parts, shares, whereFrom, withoutTwins } from "../site/mixes.js";
 
 const photos = (prefix, n, more = {}) => Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, ...more }));
 const album = (id) => ({ id, title: id });
@@ -89,4 +89,11 @@ test("a photo in both OneDrive and Apple Photos counts once", () => {
   assert.deepEqual(ids(copy, { ...copy, id: "B" }), ["A", "B"]); // both in OneDrive
   assert.deepEqual(ids(apple, { ...copy, t: copy.t + 60 }), ["icloud.x.1", "A"]);
   assert.deepEqual(ids(apple, { ...copy, lat: undefined }), ["icloud.x.1", "A"]); // no place, hours apart
+});
+
+test("the More from… buttons say where their photos are", () => {
+  const apple = photos("icloud.", 3), oneDrive = photos("o", 12);
+  assert.equal(whereFrom([...oneDrive, ...apple]), "3 in Apple Photos, 12 on OneDrive");
+  assert.equal(whereFrom(oneDrive), "12 on OneDrive");
+  assert.equal(whereFrom(apple), "3 in Apple Photos");
 });

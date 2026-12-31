@@ -10,7 +10,7 @@
 import * as OneDrive from "./onedrive.js";
 import { albumID, albumTitle, albumURL, isICloud, isOldLink } from "./icloud.js";
 import * as Sound from "./sound.js";
-import { CAMERA_ROLL, Feed, hasWords, kilometres, MIXES, mixTitle, parts, plain, withoutTwins } from "./mixes.js";
+import { CAMERA_ROLL, Feed, hasWords, kilometres, MIXES, mixTitle, parts, plain, whereFrom, withoutTwins } from "./mixes.js";
 import { drawMap, loadPlaces, placeOf, timeThere } from "./places.js";
 import { findTown, forecastURL, usesFahrenheit, weatherAt, weatherText } from "./weather.js";
 
@@ -484,9 +484,12 @@ function showCaption() {
   if (original(photo)) links.push(link(isICloud(photo.id) ? "Open album in iCloud ↗" : "Open in OneDrive ↗", original(photo)));
   const all = OneDrive.knownPhotos().filter((p) => !isHidden(p));
   const more = (text, title, near) => {
-    const photos = withoutTwins([photo, ...near.filter((p) => p.id !== photo.id)]).slice(1);
+    // A day in order, a place shuffled.
+    const day = new Set(near.map(dayOf)).size === 1, order = new Map(near.map((p) => [p.id, day ? p.t : Math.random()]));
+    const photos = withoutTwins([photo, ...near.filter((p) => p.id !== photo.id)]).slice(1)
+      .sort((a, b) => order.get(a.id) - order.get(b.id)).slice(0, DETOUR_MOST);
     if (!photos.length) return;
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "pill-link", textContent: `${text} (${Math.min(photos.length, DETOUR_MOST)})` });
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "pill-link", textContent: `${text} · ${whereFrom(photos)}` });
     button.onclick = () => takeDetour(title, photos);
     links.push(button);
   };
@@ -499,11 +502,10 @@ function showCaption() {
   clearTimeout(captionTimer);
   captionTimer = setTimeout(() => document.body.classList.remove("credit-on"), CREDIT_SECONDS * 1000);
 }
-/** Plays these next (a day in order, a place shuffled), then the shuffle. */
+/** Plays these next, then the shuffle. */
 function takeDetour(title, photos) {
   const day = new Set(photos.map(dayOf)).size === 1;
-  const order = new Map(photos.map((p) => [p.id, day ? p.t : Math.random()]));
-  detour = { title, photos: photos.sort((a, b) => order.get(a.id) - order.get(b.id)).slice(0, DETOUR_MOST) };
+  detour = { title, photos: [...photos] };
   upcoming = null;
   forward = [];
   note(`Next: ${detour.photos.length === 1 ? "1 photo" : `${detour.photos.length} photos`} ${day ? "from this day" : "from around here"}, then back to the shuffle.`);
