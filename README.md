@@ -17,7 +17,7 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 ### The slideshow
 - Photos fill the screen edge to edge with a slow drift. Choose the **transition** (cross-fade, Fade to Black, Slide, Push or Zoom) and a **filter** (Original, Ansel Adams, Sepia, Moody, Faded Film or Vintage). Photos that aren't the screen's shape are zoomed in: tall ones are cropped a little above the middle, where faces usually are, and wide ones pan slowly across.
 - **Or see every photo whole, in a felt matte.** In Settings › Photos, set **Photo size** to **Original shape** and pick the felt: dark **green**, **purple**, **black** or **red**, with a pale bevelled edge. A photo in a matte holds still, and a filter changes the photo but not its matte.
-- **The caption** says which album or mix and folder, the date taken, whether it's from **Apple Photos or OneDrive** and how long ago, and the description if the photo has one. Photos with a location show the **nearest town, a small map and the time there now**. Tap to see the camera, or tap the map for Google Maps.
+- **The caption** says which album or mix and folder, the date taken, whether it's from **Apple Photos or OneDrive** and how long ago, and the description if the photo has one. Photos with a location show the **nearest town, a small map and the time there now**. Tap to see the camera (where there's room), or tap the map for Google Maps.
 - **Open the original.** Use the button under the caption. A OneDrive photo opens in OneDrive. An Apple Photos one opens its shared album in iCloud, because Apple has no link to a single photo.
 - **More from this day** and **More from around here** (within 25 km) play those photos next, from your chosen albums, the Camera Roll and your shared albums together, then go back to the shuffle. Each button says how many photos will play and where they are, such as “3 in Apple Photos, 12 on OneDrive”. A photo in both plays once.
 - **Zen mode:** at least 30 seconds a photo, a slow 4-second fade, a gentler drift, and calming **sound** made in the browser (ocean, rain, birds, soft tones or lo-fi beats). It passes over very dark and loud red photos when the browser can tell. The sound can play outside Zen mode too.
@@ -29,6 +29,7 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 - **Time on each photo** from 10 seconds to 30 minutes, and an optional **clock** and **weather** for a town you type, which can fade after a few seconds.
 - **How to use Life on Shuffle** opens the first time and from **?**, with a guide to every button and to opening it full screen on your device.
 - The screen stays on while photos play, or for a time you choose. On an iPhone or iPad this starts with your first tap.
+- The layout suits any iPhone or iPad, upright or on its side, and small windows too, and text follows the text size chosen in the device's Settings.
 - Add it to the Home Screen (Safari › Share › Add to Home Screen) and it opens full screen, like an app.
 
 ### Open in Photos

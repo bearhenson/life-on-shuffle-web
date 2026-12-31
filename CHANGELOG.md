@@ -9,6 +9,15 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 
 ### Changed
 - **👎 Not for me** hides the photo as soon as you tap it, with no second choice to make. Hiding a whole day is gone; days you hid before stay hidden until you choose **Show them again** in Settings.
+- On an iPhone or iPad, text follows the text size chosen in the device's Settings.
+- Upright phones have the buttons in two rows, the app's above the photo's. On phones on their side, Settings and the guide have their tabs beside the title, which leaves more room for the rest.
+- Buttons light up while you press them.
+
+### Fixed
+- The caption no longer runs under the buttons or off the top of the screen, on any iPhone or iPad, upright or on its side. Where there's little room it gets shorter, leaves out the camera, and its buttons slide sideways.
+- The caption is readable on bright photos: the shade behind it is now as tall as the caption.
+- ✕ and ? no longer overlap on small iPhones, and “Paused” no longer covers the caption.
+- **?** and Settings work while your photos are being found.
 
 ## 2026-12-30
 
