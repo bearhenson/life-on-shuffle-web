@@ -490,6 +490,7 @@ function showCaption() {
   if (photo.t != null) more("More from this day", "From one day", all.filter((p) => dayOf(p) === dayOf(photo)));
   if (photo.lat != null) more("More from around here", "From around here", all.filter((p) => p.lat != null && kilometres(p.lat, p.lng, photo.lat, photo.lng) < NEARBY_KM));
   $("links").replaceChildren(...links);
+  $("credit").scrollTop = $("links").scrollLeft = 0;
   showHeart();
   document.body.classList.add("credit-on");
   clearTimeout(captionTimer);
@@ -512,7 +513,7 @@ function showPlace() {
   $("world").hidden = lat == null;
   if (lat == null) return;
   $("world-map").href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-  const narrow = innerHeight <= 520, drawn = drawMap($("world-map").querySelector("canvas"), lat, lng, narrow ? 84 : 112, narrow ? 54 : 72);
+  const drawn = drawMap($("world-map").querySelector("canvas"), lat, lng, 112, 72);
   $("world-map").classList.toggle("plain", !drawn);
   $("place").textContent = placeOf(lat, lng)?.name ?? "";
   $("world-time").textContent = timeThere(lat, lng);
@@ -747,6 +748,8 @@ new ResizeObserver(() => {
   const h = $("corner").offsetHeight;
   document.documentElement.style.setProperty("--corner-lift", h ? `${h + 14}px` : "0px");
 }).observe($("corner"));
+// The shade behind the caption is as tall as the caption.
+new ResizeObserver(() => document.documentElement.style.setProperty("--caption", `${$("credit").offsetHeight}px`)).observe($("credit"));
 
 let weatherTimer = null;
 function showWeather() {
@@ -1001,6 +1004,8 @@ $("wake").onclick = stayAwake;
 $("fullscreen").onclick = toggleFullscreen;
 $("gear").onclick = openSettings;
 
+// Safari shows a button as pressed only when the page listens for touches.
+document.addEventListener("touchstart", () => {}, { passive: true });
 // iPhone and iPad show no tips over a button, even with a mouse or trackpad.
 if (touch) {
   const tip = Object.assign(document.createElement("div"), { id: "tip", className: "pill", hidden: true });
