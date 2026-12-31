@@ -4,6 +4,9 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 
 ## 2026-12-31
 
+### Added
+- **Share** a photo with the apps on your device, such as Messages, Mail or WhatsApp. The copy leaves out the location, date and camera details inside the photo.
+
 ### Changed
 - **👎 Not for me** hides the photo as soon as you tap it, with no second choice to make. Hiding a whole day is gone; days you hid before stay hidden until you choose **Show them again** in Settings.
 

@@ -174,7 +174,7 @@ body.controls #sleep { opacity: 1; pointer-events: auto; }
 #status-logo { border-radius: 20px; }
 #status h2 { font: 400 clamp(28px, 5vw, 40px)/1.15 var(--serif); margin: 4px 0 0; }
 #status p { margin: 0; max-width: 30em; font-size: 17px; line-height: 1.5; }
-body:has(#status:not([hidden])) :is(#playpause, .edge, #credit, #shade, #download, #favorite, #dislike) { display: none; }
+body:has(#status:not([hidden])) :is(#playpause, .edge, #credit, #shade, #download, #share, #favorite, #dislike) { display: none; }
 .primary { min-height: 44px; padding: 8px 24px; border: 0; border-radius: 999px; background: var(--blue); font-weight: 500; }
 
 /* --- Settings ------------------------------------------------------------- */
@@ -268,7 +268,7 @@ select option { color: #000; }
 /* Phones upright: buttons in a row along the top with ‹ ❚❚ › under them, so
    the caption has the rest. */
 @media (orientation: portrait) and (max-width: 520px) {
-  #chrome { flex-direction: row; gap: 6px; }
+  #chrome { flex-flow: row wrap; justify-content: flex-end; max-width: calc(100vw - 2 * var(--right)); gap: 6px; }
   #playpause, .edge { top: calc(var(--top) + 98px); }
   body.controls #paused-pill { opacity: 0; }
   #note { top: calc(var(--top) + 60px); z-index: 20; }

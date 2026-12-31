@@ -33,6 +33,7 @@ In the browser, under names starting `life-on-shuffle-web`: the sign-in, setting
 | Microsoft sign-in | Signing in | The app's ID and the usual sign-in exchange |
 | Microsoft Graph and OneDrive | Lists and images, read only | Requests for your own files |
 | iCloud | Shared albums added by link, read only | The album's link code |
+| The device's share menu | Only when Share is tapped | A copy of that photo without its hidden details, to the app you pick |
 | Google Maps | Only when the caption's map is tapped | That photo's position |
 | Open-Meteo | Weather, if turned on | The town typed in Settings |
 | AccuWeather | Only when the weather is tapped | That town |
