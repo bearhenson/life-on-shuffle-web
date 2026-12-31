@@ -23,6 +23,12 @@ export const MIXES = [
 const BLENDED = ["week", "best", "lately", "longago", "away"];
 const DAY = 86400;
 
+/** "3 in Apple Photos, 12 on OneDrive", for the More from… buttons (the Mac app's words, Related.swift). */
+export function whereFrom(photos) {
+  const apple = photos.filter((p) => isICloud(p.id)).length, oneDrive = photos.length - apple;
+  return [apple && `${apple} in Apple Photos`, oneDrive && `${oneDrive} on OneDrive`].filter(Boolean).join(", ");
+}
+
 export function mixTitle(mix) { return MIXES.find(([id]) => id === mix)?.[1] ?? ""; }
 
 /** What a choice plays: [{ source, mix }], where mix is null for a whole album. */

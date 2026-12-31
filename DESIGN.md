@@ -13,7 +13,7 @@ Quiet and warm. The photo fills the screen and everything else steps back. The d
 - **Choosing albums:** what's ticked shows at the top as chips with photo counts ("Shuffling 4 albums together"), each removable with a tap, wherever it sits in the lists. Search covers albums and the open folder. The albums sit in an Apple Photos and a OneDrive section (native disclosure, open at first, ticked count beside the name), matching the Mac app; a search opens both.
 - **iCloud shared albums:** paste a link under Your albums. It's ticked at once, and a sentence says what's wrong with a link that can't play and opens the steps for sharing an album from iPhone, iPad or Mac. The guide has the same steps.
 - **Learning it:** How to use Life on Shuffle opens once, after the first photos start, and from **?**. A short hint shows at the start.
-- **Following a memory:** More from this day and More from around here play next, say how many, and return to the shuffle by themselves.
+- **Following a memory:** More from this day and More from around here say how many photos they have and where they are (Apple Photos or OneDrive) before you tap, play next, and return to the shuffle by themselves.
 - **Opening the original:** only the first button under the caption does it, the same as on the Mac. A tap on the photo opening it was tried on 30 December 2026 and Scott didn't like leaving the slideshow that way, so a tap only shows or hides the buttons.
 - **Settings** has four tabs: Photos, Zen & Sound, Screen, Favorites & Account.
 - **Waiting and trouble:** "Finding your photos…" the first time. If OneDrive can't be reached, the photo on screen stays and it tries again. An empty choice says so and opens Settings.
