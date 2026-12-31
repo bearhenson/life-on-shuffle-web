@@ -326,17 +326,11 @@ async function present(item, { img, src }, { backward = false, swipe = null, qui
   prepareNext();
 }
 
-/** Fills the screen with the photo, or sets it whole in its matte (Settings ›
- *  Photo size). When filling, a photo much narrower than the screen shows
- *  whole on a blurred copy of itself. */
+/** Fills the screen edge to edge with the photo, cropping what doesn't fit, or
+ *  sets it whole in its matte (Settings › Photo size). */
 function frame(el, img) {
-  const shape = img.naturalWidth / img.naturalHeight, matted = settings.fit === "original";
-  const narrow = !matted && shape / (innerWidth / innerHeight) < 0.8;
-  el.style.setProperty("--shape", shape || 1);
-  el.classList.toggle("matted", matted);
-  el.classList.toggle("fit", narrow);
-  el.querySelector(".behind")?.remove();
-  if (narrow) el.prepend(Object.assign(img.cloneNode(), { className: "behind", alt: "", style: "" }));
+  el.style.setProperty("--shape", img.naturalWidth / img.naturalHeight || 1);
+  el.classList.toggle("matted", settings.fit === "original");
 }
 
 /** A slow zoom toward a random point. A wide photo on an upright screen pans
@@ -347,14 +341,14 @@ function drift(img) {
   if (reduceMotion.matches || img.closest(".matted")) return;
   const shape = (img.naturalWidth / img.naturalHeight) / (innerWidth / innerHeight);
   const timing = { duration: (photoSeconds() + 4) * 1000, easing: "linear", fill: "forwards" };
-  if (shape > 1.25 && !img.closest(".fit")) {
+  if (shape > 1.25) {
     img.style.width = `${shape * 100}%`;
     const ends = ["translateX(0%)", `translateX(${-(1 - 1 / shape) * 100}%)`];
     if (Math.random() < 0.5) ends.reverse();
     img.animate(ends.map((transform) => ({ transform })), timing);
   } else {
     img.style.transformOrigin = `${30 + Math.random() * 40}% ${30 + Math.random() * 40}%`;
-    const zoom = ["scale(1)", img.closest(".fit") ? "scale(1.03)" : settings.zen ? "scale(1.05)" : "scale(1.09)"];
+    const zoom = ["scale(1)", settings.zen ? "scale(1.05)" : "scale(1.09)"];
     if (Math.random() < 0.5) zoom.reverse();
     img.animate(zoom.map((transform) => ({ transform })), timing);
   }
@@ -366,7 +360,7 @@ addEventListener("resize", () => {
   resizeTimer = setTimeout(reframe, 300);
 });
 function reframe() {
-  const img = current?.el.querySelector("img:not(.behind)");
+  const img = current?.el.querySelector("img");
   if (!img) return;
   frame(current.el, img);
   drift(img);

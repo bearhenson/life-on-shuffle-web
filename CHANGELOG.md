@@ -21,6 +21,7 @@ Changes people can see, newest first, in the [Keep a Changelog](https://keepacha
 
 ### Changed
 - **More from this day** and **More from around here** say where their photos are before you click, such as “3 in Apple Photos, 12 on OneDrive”.
+- **Fill the screen** now fills it edge to edge with every photo, cropping what doesn't fit. Photos narrower than the screen no longer sit on a blurred copy of themselves.
 
 ### Fixed
 - The mouse pointer no longer disappears while you choose albums in Settings on a computer.
