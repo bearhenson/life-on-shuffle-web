@@ -584,6 +584,55 @@ async function download() {
   }
 }
 
+// --- Share: a copy without the photo's hidden details, to the device's share menu ---
+
+/** Up to 2400 pixels, as in the Mac app. Drawing it again leaves out the
+ *  place, date and camera kept inside the file. */
+async function copyToShare(id) {
+  for (const link of [() => OneDrive.imageURL(id, 2400), () => OneDrive.originalURL(id)]) {
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.src = await link();
+      await Promise.race([img.decode(), new Promise((_, stop) => setTimeout(stop, 45e3))]);
+      const { naturalWidth: w, naturalHeight: h } = img, scale = Math.min(1, 2400 / Math.max(w, h));
+      const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(w * scale), height: Math.round(h * scale) });
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+      if (blob) return new File([blob], "photo.jpg", { type: "image/jpeg" });
+    } catch { /* the browser may not read this copy: try the original */ }
+  }
+  return null;
+}
+let sharing = false, toShare = null; // { id, file }: made, but not shared yet
+async function share() {
+  if (!current || sharing) return;
+  sharing = true;
+  const { id } = current.photo;
+  schedule(120); // the photo stays up meanwhile
+  try {
+    if (toShare?.id !== id) {
+      note("Getting a copy to share…", 60);
+      const file = await copyToShare(id);
+      if (!file) return note("Couldn’t get a copy to share just now. Please try again.");
+      toShare = { id, file };
+    }
+    $("note").classList.remove("on");
+    await navigator.share({ files: [toShare.file] });
+    toShare = null;
+  } catch (e) {
+    // Browsers open the share menu only within seconds of a tap.
+    if (e.name === "NotAllowedError") note(`The copy is ready. ${touch ? "Tap" : "Click"} Share again.`, 8);
+    else if (e.name === "AbortError") toShare = null; // closed without sharing
+    else note("Couldn’t share it just now. Please try again.");
+  } finally {
+    sharing = false;
+    schedule();
+  }
+}
+const canShare = !!navigator.canShare?.({ files: [new File([""], "photo.jpg", { type: "image/jpeg" })] });
+$("share").hidden = document.querySelector("[data-icon=share]").hidden = !canShare;
+
 // --- Moving ♥ Favorites to another browser ----------------------------------
 
 const FAVORITES_FORMAT = "life-on-shuffle-favorites";
@@ -945,6 +994,7 @@ $("favorite").onclick = () => { showControls(); toggleFavorite(); };
 // The second click of a double-click would hide the next photo too.
 $("dislike").onclick = (e) => { showControls(); if (e.detail < 2) hideCurrent(); };
 $("download").onclick = download;
+$("share").onclick = () => { showControls(); share(); };
 $("mute").onclick = () => { settings.muted = !settings.muted; saveSettings(); updateSound(); showControls(); };
 $("help").onclick = () => showGuide();
 $("wake").onclick = stayAwake;

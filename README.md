@@ -25,6 +25,7 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 - **Swipe** for the next or previous photo, **tap** to show or hide the buttons, **double-tap** to add to ♥ Favorites, **press and hold** for Settings, **swipe up** to rest (pause, sound off). With a keyboard: ← →, Space, L, F and ?.
 - **♥ Favorites**, which you can play like an album and move to another browser with a file, and **👎 Not for me** (one tap, and that photo never shows again). Nothing changes in OneDrive or Apple Photos.
 - **Download** the original photo from OneDrive, or the largest copy in a shared album.
+- **Share** a photo with the apps on your device, such as Messages, Mail or WhatsApp. People get a JPEG at most 2,400 pixels wide or tall, **without the location, date or camera details** kept inside the photo. On a slow connection it may ask you to tap Share a second time, because browsers open the share menu only within seconds of a tap. The button is hidden in browsers that can't share photos, such as Firefox.
 - **Time on each photo** from 10 seconds to 30 minutes, and an optional **clock** and **weather** for a town you type, which can fade after a few seconds.
 - **How to use Life on Shuffle** opens the first time and from **?**, with a guide to every button and to opening it full screen on your device.
 - The screen stays on while photos play, or for a time you choose. On an iPhone or iPad this starts with your first tap.
@@ -35,6 +36,7 @@ A full-screen slideshow of **your own photos** for iPads and iPhones, played fro
 
 ### Private
 - Photos go straight from OneDrive, or from iCloud for shared albums, to your device. There's no server in between. Places, maps, local times and searches are worked out on your device, so **where a photo was taken isn't sent anywhere** unless you tap its map, which opens Google Maps.
+- A photo goes to someone else only when you share it, and then without its location.
 - The weather sends only the town you type, to Open-Meteo. Tapping it opens the forecast on AccuWeather.
 - It only reads. Photo lists, settings, ♥ and 👎 stay in that browser, and **Sign out** clears them, except how the slideshow looks and sounds.
 - Microsoft ends a web page's sign-in after a day. The page renews it by itself when it can; now and then you may need to tap **Sign in** again.
